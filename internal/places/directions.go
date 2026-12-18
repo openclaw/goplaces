@@ -200,9 +200,6 @@ func validateDirectionsRequest(req DirectionsRequest) error {
 }
 
 func validDirectionsTimestamp(value string) bool {
-	// time.Parse accepts single-digit hours, comma fractions and overflowing
-	// timezone components even with the RFC3339 layout. Do not send those
-	// non-RFC3339 forms to the provider after promising local validation.
 	if len(value) < len("2006-01-02T15:04:05Z") || value[13] != ':' || strings.Contains(value, ",") {
 		return false
 	}

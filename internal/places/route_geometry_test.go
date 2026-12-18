@@ -12,7 +12,11 @@ import (
 )
 
 func TestDecodePolylineRejectsInvalidCoordinates(t *testing.T) {
-	for _, encoded := range []string{"!!", "\x7f?", strings.Repeat("~", 14), strings.Repeat("_", 8) + "??", "acidP?", "`cidP?", "?agsia@", "?`gsia@"} {
+	for _, encoded := range []string{
+		"!!", "\x7f?", strings.Repeat("~", 14), strings.Repeat("_", 8) + "??",
+		strings.Repeat("_", 6) + "C?",
+		"acidP?", "`cidP?", "?agsia@", "?`gsia@",
+	} {
 		if _, err := decodePolyline(encoded); err == nil {
 			t.Errorf("accepted invalid polyline %q", encoded)
 		}
