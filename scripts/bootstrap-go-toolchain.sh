@@ -43,14 +43,14 @@ destination="$parent/$(basename "$destination")"
 
 case "$($uname_bin -m)" in
   arm64)
-    archive_name=go1.27.4.darwin-arm64.tar.gz
-    expected_size=68231011
-    expected_sha256=91a44a2b8a716600ad94a4f143e156116620db8828086a6e3602291be9bd0bb4
+    archive_name=go1.27.5.darwin-arm64.tar.gz
+    expected_size=68324942
+    expected_sha256=fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0
     ;;
   x86_64)
-    archive_name=go1.27.4.darwin-amd64.tar.gz
-    expected_size=71756705
-    expected_sha256=2b799377704ef12db39bd254995d5c348c9cc8d86562ca817724390e56c38f43
+    archive_name=go1.27.5.darwin-amd64.tar.gz
+    expected_size=71849432
+    expected_sha256=830cfc7aa9cac957f03908131bee2a0e0e5d5b22f1596e2b5dcdd8740e1ee597
     ;;
   *) die "unsupported macOS architecture" ;;
 esac
@@ -61,7 +61,7 @@ if [[ "$testing" == 1 ]]; then
   expected_size="${EXPECTED_ARCHIVE_SIZE:-$expected_size}"
   expected_sha256="${EXPECTED_ARCHIVE_SHA256:-$expected_sha256}"
 fi
-[[ "$archive_url" == https://dl.google.com/go/go1.27.4.darwin-*.tar.gz ]] || die "unexpected toolchain URL"
+[[ "$archive_url" == https://dl.google.com/go/go1.27.5.darwin-*.tar.gz ]] || die "unexpected toolchain URL"
 [[ "$expected_size" =~ ^[1-9][0-9]*$ ]] || die "invalid pinned archive size"
 [[ "$expected_sha256" =~ ^[0-9a-f]{64}$ ]] || die "invalid pinned archive digest"
 
@@ -107,7 +107,7 @@ $tar_bin -xzf "$archive" -C "$destination" --no-same-owner || die "toolchain ext
 go_root="$destination/go"
 [[ -d "$go_root" && ! -L "$go_root" ]] || die "toolchain root is invalid"
 [[ -f "$go_root/bin/go" && ! -L "$go_root/bin/go" && -x "$go_root/bin/go" ]] || die "toolchain Go executable is invalid"
-[[ "$(GOENV=off GOTOOLCHAIN=local GOWORK=off GOTELEMETRY=off "$go_root/bin/go" env GOVERSION)" == go1.27.4 ]] ||
+[[ "$(GOENV=off GOTOOLCHAIN=local GOWORK=off GOTELEMETRY=off "$go_root/bin/go" env GOVERSION)" == go1.27.5 ]] ||
   die "extracted toolchain version mismatch"
 
 installation_verified=true
