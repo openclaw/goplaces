@@ -53,7 +53,6 @@ func decodePolylineDelta(encoded string, index int) (int64, int, error) {
 		}
 		chunk := uint32(encoded[index] - 63)
 		index++
-		// The seventh group has only two bits left in a 32-bit coordinate.
 		if shift == 30 && chunk > 3 {
 			return 0, index, errInvalidPolyline
 		}
