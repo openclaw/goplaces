@@ -1,10 +1,9 @@
 package places
 
 import (
+	"cmp"
 	"context"
-	"encoding/json"
 	"fmt"
-	"net/http"
 	"strings"
 )
 
@@ -12,7 +11,7 @@ const resolveFieldMask = "places.id,places.displayName,places.formattedAddress,p
 
 // Resolve converts a free-form location string into candidate places.
 func (c *Client) Resolve(ctx context.Context, req LocationResolveRequest) (LocationResolveResponse, error) {
-	req = applyResolveDefaults(req)
+	req.Limit = cmp.Or(req.Limit, defaultResolveLimit)
 	if err := validateResolveRequest(req); err != nil {
 		return LocationResolveResponse{}, err
 	}
@@ -23,18 +22,9 @@ func (c *Client) Resolve(ctx context.Context, req LocationResolveRequest) (Locat
 	}
 	setLocale(body, req.Language, req.Region)
 
-	endpoint, err := c.buildURL("/places:searchText", nil)
+	response, err := c.postPlaces(ctx, textSearchPath, resolveFieldMask, "resolve", body)
 	if err != nil {
 		return LocationResolveResponse{}, err
-	}
-	payload, err := c.doRequest(ctx, http.MethodPost, endpoint, body, resolveFieldMask)
-	if err != nil {
-		return LocationResolveResponse{}, err
-	}
-
-	var response searchResponse
-	if err := json.Unmarshal(payload, &response); err != nil {
-		return LocationResolveResponse{}, fmt.Errorf("goplaces: decode resolve response: %w", err)
 	}
 
 	results := make([]ResolvedLocation, 0, len(response.Places))
@@ -53,13 +43,6 @@ func mapResolvedLocation(place placeItem) ResolvedLocation {
 		Location: mapLatLng(place.Location),
 		Types:    place.Types,
 	}
-}
-
-func applyResolveDefaults(req LocationResolveRequest) LocationResolveRequest {
-	if req.Limit == 0 {
-		req.Limit = defaultResolveLimit
-	}
-	return req
 }
 
 func validateResolveRequest(req LocationResolveRequest) error {

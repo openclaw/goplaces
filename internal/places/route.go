@@ -1,6 +1,7 @@
 package places
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -94,28 +95,20 @@ func (c *Client) Route(ctx context.Context, req RouteRequest) (RouteResponse, er
 	return RouteResponse{Waypoints: results}, nil
 }
 
-type routeSearchResult struct {
-	index    int
-	waypoint LatLng
-	response SearchResponse
-	err      error
-}
-
 func (c *Client) searchRouteWaypoints(ctx context.Context, req RouteRequest, waypoints []LatLng) ([]RouteWaypoint, error) {
 	searchCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	parallel := min(maxRouteSearchParallel, len(waypoints))
-	sem := make(chan struct{}, parallel)
-	responses := make(chan routeSearchResult, len(waypoints))
-
+	results := make([]RouteWaypoint, len(waypoints))
+	sem := make(chan struct{}, maxRouteSearchParallel)
+	completed := make(chan error, len(waypoints))
 	for index, waypoint := range waypoints {
-		go func(index int, waypoint LatLng) {
+		go func() {
 			select {
 			case sem <- struct{}{}:
 				defer func() { <-sem }()
 			case <-searchCtx.Done():
-				responses <- routeSearchResult{index: index, waypoint: waypoint, err: searchCtx.Err()}
+				completed <- searchCtx.Err()
 				return
 			}
 
@@ -130,17 +123,15 @@ func (c *Client) searchRouteWaypoints(ctx context.Context, req RouteRequest, way
 					RadiusM: req.RadiusM,
 				},
 			})
-			responses <- routeSearchResult{index: index, waypoint: waypoint, response: response, err: err}
-		}(index, waypoint)
+			results[index] = RouteWaypoint{Location: waypoint, Results: response.Results}
+			completed <- err
+		}()
 	}
 
-	collected := make([]routeSearchResult, len(waypoints))
 	var firstErr error
 	for range waypoints {
-		result := <-responses
-		collected[result.index] = result
-		if result.err != nil && firstErr == nil {
-			firstErr = result.err
+		if err := <-completed; err != nil && firstErr == nil {
+			firstErr = err
 			cancel()
 		}
 	}
@@ -149,12 +140,8 @@ func (c *Client) searchRouteWaypoints(ctx context.Context, req RouteRequest, way
 	}
 
 	seen := make(map[string]struct{})
-	results := make([]RouteWaypoint, 0, len(waypoints))
-	for _, result := range collected {
-		results = append(results, RouteWaypoint{
-			Location: result.waypoint,
-			Results:  dedupePlaceSummaries(result.response.Results, seen),
-		})
+	for i := range results {
+		results[i].Results = dedupePlaceSummaries(results[i].Results, seen)
 	}
 	return results, nil
 }
@@ -178,19 +165,10 @@ func applyRouteDefaults(req RouteRequest) RouteRequest {
 	req.Query = strings.TrimSpace(req.Query)
 	req.From = strings.TrimSpace(req.From)
 	req.To = strings.TrimSpace(req.To)
-	req.Mode = strings.ToUpper(strings.TrimSpace(req.Mode))
-	if req.Mode == "" {
-		req.Mode = travelModeDrive
-	}
-	if req.Limit == 0 {
-		req.Limit = defaultRouteLimit
-	}
-	if req.RadiusM == 0 {
-		req.RadiusM = defaultRouteRadiusM
-	}
-	if req.MaxWaypoints == 0 {
-		req.MaxWaypoints = defaultRouteWaypoints
-	}
+	req.Mode = cmp.Or(strings.ToUpper(strings.TrimSpace(req.Mode)), travelModeDrive)
+	req.Limit = cmp.Or(req.Limit, defaultRouteLimit)
+	req.RadiusM = cmp.Or(req.RadiusM, defaultRouteRadiusM)
+	req.MaxWaypoints = cmp.Or(req.MaxWaypoints, defaultRouteWaypoints)
 	return req
 }
 

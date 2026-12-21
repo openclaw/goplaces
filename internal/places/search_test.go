@@ -1,39 +1,38 @@
 package places
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 )
 
+func readPlacesPost(t *testing.T, r *http.Request, path, mask string) map[string]any {
+	t.Helper()
+	if r.Method != http.MethodPost || r.URL.Path != path {
+		t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+	}
+	if r.Header.Get("X-Goog-Api-Key") != "test-key" {
+		t.Error("unexpected API key header")
+	}
+	if got := r.Header.Get("X-Goog-FieldMask"); got != mask {
+		t.Errorf("field mask = %q, want %q", got, mask)
+	}
+	var body map[string]any
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		t.Errorf("decode body: %v", err)
+	}
+	return body
+}
+
 func TestSearchSuccess(t *testing.T) {
 	var gotRequest map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Fatalf("expected POST, got %s", r.Method)
-		}
-		if r.URL.Path != "/v1/places:searchText" {
-			t.Fatalf("unexpected path: %s", r.URL.Path)
-		}
-		if r.Header.Get("X-Goog-Api-Key") != "test-key" {
-			t.Fatalf("missing api key header")
-		}
-		if r.Header.Get("X-Goog-FieldMask") != searchFieldMask {
-			t.Fatalf("unexpected field mask: %s", r.Header.Get("X-Goog-FieldMask"))
-		}
-		body, err := io.ReadAll(r.Body)
-		if err != nil {
-			t.Fatalf("read body: %v", err)
-		}
-		if err := json.Unmarshal(body, &gotRequest); err != nil {
-			t.Fatalf("decode body: %v", err)
-		}
+		gotRequest = readPlacesPost(t, r, "/v1/places:searchText", searchFieldMask)
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{
   "places": [
@@ -112,7 +111,7 @@ func TestSearchSuccess(t *testing.T) {
 	if gotRequest["textQuery"] != "coffee best" {
 		t.Fatalf("unexpected textQuery: %#v", gotRequest["textQuery"])
 	}
-	if gotRequest["pageSize"].(float64) != 5 {
+	if gotRequest["pageSize"] != float64(5) {
 		t.Fatalf("unexpected pageSize: %#v", gotRequest["pageSize"])
 	}
 	if gotRequest["pageToken"] != "token" {
@@ -157,22 +156,21 @@ func TestSearchInvalidJSON(t *testing.T) {
 	}
 }
 
-func TestBuildSearchBodyOmitsEmptyPriceLevels(t *testing.T) {
-	request := SearchRequest{Query: "coffee", Filters: &Filters{PriceLevels: []int{9}}}
-	body := buildSearchBody(request)
-	payload, err := json.Marshal(body)
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
+func TestSearchPriceLevelMappings(t *testing.T) {
+	request := SearchRequest{Query: "coffee", Filters: &Filters{}}
+	if _, ok := buildSearchBody(request)["priceLevels"]; ok {
+		t.Fatal("unexpected priceLevels for empty filter")
 	}
-	if bytes.Contains(payload, []byte("priceLevels")) {
-		t.Fatalf("unexpected priceLevels in payload")
+	request.Filters.PriceLevels = []int{0, 1, 2, 3, 4, 0}
+	want := []string{"PRICE_LEVEL_FREE", "PRICE_LEVEL_INEXPENSIVE", "PRICE_LEVEL_MODERATE", "PRICE_LEVEL_EXPENSIVE", "PRICE_LEVEL_VERY_EXPENSIVE", "PRICE_LEVEL_FREE"}
+	levels, _ := buildSearchBody(request)["priceLevels"].([]string)
+	if !slices.Equal(levels, want) {
+		t.Fatalf("price levels: %v", levels)
 	}
-
-	request = SearchRequest{Query: "coffee", Filters: &Filters{PriceLevels: []int{0, 2}}}
-	body = buildSearchBody(request)
-	levels, ok := body["priceLevels"].([]string)
-	if !ok || len(levels) != 2 || levels[0] != "PRICE_LEVEL_FREE" || levels[1] != "PRICE_LEVEL_MODERATE" {
-		t.Fatalf("unexpected price levels: %#v", body["priceLevels"])
+	for i, level := range want {
+		if got := mapPriceLevel(level); got == nil || *got != request.Filters.PriceLevels[i] {
+			t.Errorf("incorrect mapping for %s", level)
+		}
 	}
 }
 
@@ -188,16 +186,11 @@ func TestSearchAllowsFreePriceLevelFilter(t *testing.T) {
 }
 
 func TestSearchRejectsInvalidPriceLevelFilter(t *testing.T) {
-	err := validateSearchRequest(SearchRequest{
-		Query:   "coffee",
-		Limit:   1,
-		Filters: &Filters{PriceLevels: []int{-1}},
-	})
-	var validationErr ValidationError
-	if !errors.As(err, &validationErr) {
-		t.Fatalf("expected validation error, got %v", err)
-	}
-	if validationErr.Field != "filters.price_levels" {
-		t.Fatalf("unexpected field: %s", validationErr.Field)
+	for _, level := range []int{-1, 5, 9} {
+		_, err := NewClient(Options{}).Search(t.Context(), SearchRequest{Query: "coffee", Filters: &Filters{PriceLevels: []int{level}}})
+		var validationErr ValidationError
+		if !errors.As(err, &validationErr) || validationErr.Field != "filters.price_levels" {
+			t.Errorf("price %d: %v", level, err)
+		}
 	}
 }

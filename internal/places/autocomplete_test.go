@@ -2,8 +2,6 @@ package places
 
 import (
 	"context"
-	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -12,22 +10,7 @@ import (
 func TestAutocompleteSuccess(t *testing.T) {
 	var gotRequest map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Fatalf("expected POST, got %s", r.Method)
-		}
-		if r.URL.Path != "/v1/places:autocomplete" {
-			t.Fatalf("unexpected path: %s", r.URL.Path)
-		}
-		if r.Header.Get("X-Goog-FieldMask") != autocompleteFieldMask {
-			t.Fatalf("unexpected field mask: %s", r.Header.Get("X-Goog-FieldMask"))
-		}
-		body, err := io.ReadAll(r.Body)
-		if err != nil {
-			t.Fatalf("read body: %v", err)
-		}
-		if err := json.Unmarshal(body, &gotRequest); err != nil {
-			t.Fatalf("decode body: %v", err)
-		}
+		gotRequest = readPlacesPost(t, r, "/v1/places:autocomplete", autocompleteFieldMask)
 		_, _ = w.Write([]byte(`{
   "suggestions": [
     {
@@ -77,6 +60,13 @@ func TestAutocompleteSuccess(t *testing.T) {
 		t.Fatalf("unexpected query suggestion: %#v", response.Suggestions[1])
 	}
 
+	if place := response.Suggestions[0]; place.Text != "Coffee Bar" || place.MainText != "Coffee" || place.SecondaryText != "Seattle" {
+		t.Errorf("place: %+v", place)
+	}
+	if query := response.Suggestions[1]; query.MainText != "coffee beans" || query.SecondaryText != "query" {
+		t.Errorf("query: %+v", query)
+	}
+
 	if gotRequest["input"] != "cof" {
 		t.Fatalf("unexpected input: %#v", gotRequest["input"])
 	}
@@ -92,7 +82,7 @@ func TestAutocompleteSuccess(t *testing.T) {
 	if gotRequest["includeQueryPredictions"] != true {
 		t.Fatalf("expected includeQueryPredictions: %#v", gotRequest["includeQueryPredictions"])
 	}
-	locationBias := gotRequest["locationBias"].(map[string]any)
+	locationBias, _ := gotRequest["locationBias"].(map[string]any)
 	if locationBias["circle"] == nil {
 		t.Fatalf("missing location bias circle")
 	}
@@ -102,7 +92,8 @@ func TestAutocompleteLimitTrims(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{
   "suggestions": [
-    {"queryPrediction": {"text": {"text": "a"}}},
+    {},
+    {"queryPrediction": {"text": {"text": "a"},"structuredFormat":null}},
     {"queryPrediction": {"text": {"text": "b"}}}
   ]
 }`))
@@ -117,7 +108,7 @@ func TestAutocompleteLimitTrims(t *testing.T) {
 	if err != nil {
 		t.Fatalf("autocomplete error: %v", err)
 	}
-	if len(response.Suggestions) != 1 {
-		t.Fatalf("expected 1 suggestion, got %d", len(response.Suggestions))
+	if len(response.Suggestions) != 1 || response.Suggestions[0].Text != "a" || response.Suggestions[0].MainText != "" {
+		t.Fatalf("unexpected limited suggestions: %+v", response.Suggestions)
 	}
 }

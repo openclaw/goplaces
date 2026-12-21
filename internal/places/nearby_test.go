@@ -2,9 +2,7 @@ package places
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -13,22 +11,7 @@ import (
 func TestNearbySearchSuccess(t *testing.T) {
 	var gotRequest map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Fatalf("expected POST, got %s", r.Method)
-		}
-		if r.URL.Path != "/v1/places:searchNearby" {
-			t.Fatalf("unexpected path: %s", r.URL.Path)
-		}
-		if r.Header.Get("X-Goog-FieldMask") != nearbyFieldMask {
-			t.Fatalf("unexpected field mask: %s", r.Header.Get("X-Goog-FieldMask"))
-		}
-		body, err := io.ReadAll(r.Body)
-		if err != nil {
-			t.Fatalf("read body: %v", err)
-		}
-		if err := json.Unmarshal(body, &gotRequest); err != nil {
-			t.Fatalf("decode body: %v", err)
-		}
+		gotRequest = readPlacesPost(t, r, "/v1/places:searchNearby", nearbyFieldMask)
 		_, _ = w.Write([]byte(`{
   "places": [
     {
@@ -70,7 +53,7 @@ func TestNearbySearchSuccess(t *testing.T) {
 		t.Fatalf("unexpected token: %s", response.NextPageToken)
 	}
 
-	if gotRequest["maxResultCount"].(float64) != 5 {
+	if gotRequest["maxResultCount"] != float64(5) {
 		t.Fatalf("unexpected maxResultCount: %#v", gotRequest["maxResultCount"])
 	}
 	if gotRequest["languageCode"] != "en" {

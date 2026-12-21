@@ -41,32 +41,17 @@ func mapPhotos(photos []photoPayload) []Photo {
 }
 
 func mapLocalizedText(text *localizedTextPayload) *LocalizedText {
-	if text == nil {
+	if text == nil || (strings.TrimSpace(text.Text) == "" && strings.TrimSpace(text.LanguageCode) == "") {
 		return nil
 	}
-	// Avoid emitting empty text structs downstream.
-	if strings.TrimSpace(text.Text) == "" && strings.TrimSpace(text.LanguageCode) == "" {
-		return nil
-	}
-	return &LocalizedText{
-		Text:         text.Text,
-		LanguageCode: text.LanguageCode,
-	}
+	return (*LocalizedText)(text)
 }
 
 func mapAuthorAttribution(author *authorAttributionPayload) *AuthorAttribution {
-	if author == nil {
+	if author == nil || (strings.TrimSpace(author.DisplayName) == "" && strings.TrimSpace(author.URI) == "" && strings.TrimSpace(author.PhotoURI) == "") {
 		return nil
 	}
-	// Drop empty attribution blocks to keep JSON clean.
-	if strings.TrimSpace(author.DisplayName) == "" && strings.TrimSpace(author.URI) == "" && strings.TrimSpace(author.PhotoURI) == "" {
-		return nil
-	}
-	return &AuthorAttribution{
-		DisplayName: author.DisplayName,
-		URI:         author.URI,
-		PhotoURI:    author.PhotoURI,
-	}
+	return (*AuthorAttribution)(author)
 }
 
 func mapAuthorAttributions(authors []authorAttributionPayload) []AuthorAttribution {
@@ -81,18 +66,10 @@ func mapAuthorAttributions(authors []authorAttributionPayload) []AuthorAttributi
 }
 
 func mapVisitDate(date *visitDatePayload) *ReviewVisitDate {
-	if date == nil {
+	if date == nil || *date == (visitDatePayload{}) {
 		return nil
 	}
-	// Treat zeroed dates as missing.
-	if date.Year == 0 && date.Month == 0 && date.Day == 0 {
-		return nil
-	}
-	return &ReviewVisitDate{
-		Year:  date.Year,
-		Month: date.Month,
-		Day:   date.Day,
-	}
+	return (*ReviewVisitDate)(date)
 }
 
 func mapLatLng(loc *location) *LatLng {
@@ -121,16 +98,6 @@ func weekdayDescriptions(hours *openingHours) []string {
 		return nil
 	}
 	return hours.WeekdayDescriptions
-}
-
-func mapPriceLevel(value string) *int {
-	if value == "" {
-		return nil
-	}
-	if mapped, ok := enumToPriceLevel[value]; ok {
-		return &mapped
-	}
-	return nil
 }
 
 func mapPlaceSummaries(places []placeItem) []PlaceSummary {

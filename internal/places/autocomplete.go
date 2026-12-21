@@ -1,6 +1,7 @@
 package places
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -16,7 +17,7 @@ const (
 
 // Autocomplete returns place and query suggestions for an input string.
 func (c *Client) Autocomplete(ctx context.Context, req AutocompleteRequest) (AutocompleteResponse, error) {
-	req = applyAutocompleteDefaults(req)
+	req.Limit = cmp.Or(req.Limit, defaultAutocompleteLimit)
 	if err := validateAutocompleteRequest(req); err != nil {
 		return AutocompleteResponse{}, err
 	}
@@ -25,8 +26,8 @@ func (c *Client) Autocomplete(ctx context.Context, req AutocompleteRequest) (Aut
 		"input":                   strings.TrimSpace(req.Input),
 		"includeQueryPredictions": true,
 	}
-	if strings.TrimSpace(req.SessionToken) != "" {
-		body["sessionToken"] = strings.TrimSpace(req.SessionToken)
+	if token := strings.TrimSpace(req.SessionToken); token != "" {
+		body["sessionToken"] = token
 	}
 	setLocale(body, req.Language, req.Region)
 	if req.LocationBias != nil {
@@ -47,17 +48,16 @@ func (c *Client) Autocomplete(ctx context.Context, req AutocompleteRequest) (Aut
 		return AutocompleteResponse{}, fmt.Errorf("goplaces: decode autocomplete response: %w", err)
 	}
 
-	suggestions := make([]AutocompleteSuggestion, 0, len(response.Suggestions))
+	suggestions := make([]AutocompleteSuggestion, 0, min(req.Limit, len(response.Suggestions)))
 	for _, suggestion := range response.Suggestions {
 		mapped, ok := mapAutocompleteSuggestion(suggestion)
 		if !ok {
 			continue
 		}
 		suggestions = append(suggestions, mapped)
-	}
-
-	if len(suggestions) > req.Limit {
-		suggestions = suggestions[:req.Limit]
+		if len(suggestions) == req.Limit {
+			break
+		}
 	}
 
 	return AutocompleteResponse{Suggestions: suggestions}, nil
@@ -69,82 +69,44 @@ type autocompleteResponsePayload struct {
 
 type autocompleteSuggestionPayload struct {
 	PlacePrediction *placePredictionPayload `json:"placePrediction,omitempty"`
-	QueryPrediction *queryPredictionPayload `json:"queryPrediction,omitempty"`
+	QueryPrediction *predictionText         `json:"queryPrediction,omitempty"`
+}
+
+type predictionText struct {
+	Label            displayNamePayload `json:"text"`
+	StructuredFormat struct {
+		MainText      displayNamePayload `json:"mainText"`
+		SecondaryText displayNamePayload `json:"secondaryText"`
+	} `json:"structuredFormat"`
 }
 
 type placePredictionPayload struct {
-	PlaceID          string                   `json:"placeId,omitempty"`
-	Place            string                   `json:"place,omitempty"`
-	Text             *autocompleteTextPayload `json:"text,omitempty"`
-	StructuredFormat *structuredFormatPayload `json:"structuredFormat,omitempty"`
-	Types            []string                 `json:"types,omitempty"`
-	DistanceMeters   *int                     `json:"distanceMeters,omitempty"`
-}
-
-type queryPredictionPayload struct {
-	Text             *autocompleteTextPayload `json:"text,omitempty"`
-	StructuredFormat *structuredFormatPayload `json:"structuredFormat,omitempty"`
-}
-
-type structuredFormatPayload struct {
-	MainText      *autocompleteTextPayload `json:"mainText,omitempty"`
-	SecondaryText *autocompleteTextPayload `json:"secondaryText,omitempty"`
-}
-
-type autocompleteTextPayload struct {
-	Text string `json:"text,omitempty"`
+	predictionText
+	PlaceID        string   `json:"placeId"`
+	Place          string   `json:"place"`
+	Types          []string `json:"types"`
+	DistanceMeters *int     `json:"distanceMeters"`
 }
 
 func mapAutocompleteSuggestion(payload autocompleteSuggestionPayload) (AutocompleteSuggestion, bool) {
-	if payload.PlacePrediction != nil {
-		prediction := payload.PlacePrediction
-		structured := prediction.StructuredFormat
-		return AutocompleteSuggestion{
-			Kind:           "place",
-			PlaceID:        prediction.PlaceID,
-			Place:          prediction.Place,
-			Text:           autocompleteText(prediction.Text),
-			MainText:       autocompleteText(structuredText(structured, true)),
-			SecondaryText:  autocompleteText(structuredText(structured, false)),
-			Types:          prediction.Types,
-			DistanceMeters: prediction.DistanceMeters,
-		}, true
+	var result AutocompleteSuggestion
+	text := payload.QueryPrediction
+	if place := payload.PlacePrediction; place != nil {
+		result.Kind = "place"
+		result.PlaceID = place.PlaceID
+		result.Place = place.Place
+		result.Types = place.Types
+		result.DistanceMeters = place.DistanceMeters
+		text = &place.predictionText
+	} else if text != nil {
+		result.Kind = autocompleteSuggestionKindQuery
+	} else {
+		return AutocompleteSuggestion{}, false
 	}
-	if payload.QueryPrediction != nil {
-		prediction := payload.QueryPrediction
-		structured := prediction.StructuredFormat
-		return AutocompleteSuggestion{
-			Kind:          autocompleteSuggestionKindQuery,
-			Text:          autocompleteText(prediction.Text),
-			MainText:      autocompleteText(structuredText(structured, true)),
-			SecondaryText: autocompleteText(structuredText(structured, false)),
-		}, true
-	}
-	return AutocompleteSuggestion{}, false
-}
-
-func structuredText(payload *structuredFormatPayload, main bool) *autocompleteTextPayload {
-	if payload == nil {
-		return nil
-	}
-	if main {
-		return payload.MainText
-	}
-	return payload.SecondaryText
-}
-
-func autocompleteText(payload *autocompleteTextPayload) string {
-	if payload == nil {
-		return ""
-	}
-	return payload.Text
-}
-
-func applyAutocompleteDefaults(req AutocompleteRequest) AutocompleteRequest {
-	if req.Limit == 0 {
-		req.Limit = defaultAutocompleteLimit
-	}
-	return req
+	result.Text = text.Label.Text
+	result.MainText = text.StructuredFormat.MainText.Text
+	result.SecondaryText = text.StructuredFormat.SecondaryText.Text
+	return result, true
 }
 
 func validateAutocompleteRequest(req AutocompleteRequest) error {
