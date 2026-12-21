@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject explicit zero route radii, waypoint counts and photo dimensions before making an API request. Omitted flags and Go request defaults are unchanged.
+
 - Build: refresh golangci-lint, deadcode, govulncheck, ShellCheck, GoReleaser and the documentation and CodeQL actions. Keep Go 1.26.8 as the minimum.
 
 ## 0.5.1 - 2026-12-05

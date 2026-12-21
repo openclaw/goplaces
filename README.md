@@ -1,4 +1,4 @@
-# goplaces 📍 — Find the place. Skip the payload archaeology.
+# goplaces
 
 ![goplaces banner](docs/assets/readme-banner.jpg)
 
@@ -9,7 +9,7 @@
 [![Homebrew](https://img.shields.io/badge/Homebrew-openclaw%2Ftap-FBB040?style=flat-square&logo=homebrew&logoColor=black)](https://github.com/openclaw/homebrew-tap/blob/main/Formula/goplaces.rb)
 [![Docs](https://img.shields.io/badge/docs-goplaces.sh-3b82f6?style=flat-square)](https://goplaces.sh)
 
-`goplaces` is a Go client and CLI for Google Places API (New) and selected Routes API workflows. It is for terminal use, shell automation, agents, and Go programs that need typed requests and JSON output without hand-building field masks or request payloads.
+`goplaces` is a Go client and CLI for Google Places API (New) and Routes API. It builds request payloads and field masks for each command.
 
 ## Install
 
@@ -54,15 +54,15 @@ The default output is compact text for people; `--json` emits the response shape
 | [`route`](https://goplaces.sh/commands/route.html) | Samples a route and searches for places near its waypoints. |
 | [`directions`](https://goplaces.sh/commands/directions.html) | Returns distance, duration, warnings, and optional steps. |
 
-Run `goplaces <command> --help` for the current flags. Long flags accept both `--flag value` and `--flag=value`.
+Run `goplaces <command> --help` for the current flags. Long flags accept both `--flag value` and `--flag=value`. Omit a flag to use its default. Explicit route radii and waypoint counts must be positive, as must each supplied photo dimension.
 
 The `route` and `directions` commands also require **Routes API**. Directions default to walking with metric units and support driving comparisons, route modifiers, and departure or transit arrival times.
 
 ## Configuration
 
-`GOOGLE_PLACES_API_KEY` supplies the API key to the CLI and Go client. The same key can access both APIs when they are enabled in one Google Cloud project.
+The CLI reads `GOOGLE_PLACES_API_KEY`. In Go, pass the key in `Options.APIKey`. One key can access both APIs when they are enabled in the same Google Cloud project.
 
-These endpoint overrides are intended for tests, proxies, and mock servers:
+Use these CLI endpoint overrides for tests, proxies and mock servers. See [macOS proxy certificates](docs/api-key-setup.md#macos-proxy-certificates) for custom trust bundles.
 
 | Environment variable | Default |
 | --- | --- |

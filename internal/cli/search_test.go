@@ -11,155 +11,69 @@ import (
 	"github.com/steipete/goplaces"
 )
 
-func TestRunSearchJSON(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != placesSearchPath {
-			t.Fatalf("unexpected path: %s", r.URL.Path)
-		}
-		_, _ = w.Write([]byte(`{"places": [{"id": "abc"}]}`))
-	}))
-	defer server.Close()
-
-	var stdout bytes.Buffer
-	var stderr bytes.Buffer
-
-	exitCode := Run([]string{
-		"search",
-		"coffee",
-		"--api-key", "test-key",
-		"--base-url", server.URL,
-		"--json",
-	}, &stdout, &stderr)
-
-	if exitCode != 0 {
-		t.Fatalf("expected exit code 0, got %d (stdout=%s stderr=%s)", exitCode, stdout.String(), stderr.String())
-	}
-	if stderr.Len() != 0 {
-		t.Fatalf("unexpected stderr: %s", stderr.String())
-	}
-	var response goplaces.SearchResponse
-	if err := json.Unmarshal(stdout.Bytes(), &response); err != nil {
-		t.Fatalf("decode json: %v", err)
-	}
-	if len(response.Results) != 1 || response.Results[0].PlaceID != "abc" {
-		t.Fatalf("unexpected results: %#v", response.Results)
-	}
-}
-
-func TestRunSearchHuman(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"places": [{"id": "abc", "displayName": {"text": "Cafe"}}]}`))
-	}))
-	defer server.Close()
-
-	var stdout bytes.Buffer
-	var stderr bytes.Buffer
-
-	exitCode := Run([]string{
-		"search",
-		"coffee",
-		"--api-key", "test-key",
-		"--base-url", server.URL,
-	}, &stdout, &stderr)
-
-	if exitCode != 0 {
-		t.Fatalf("expected exit code 0, got %d (stdout=%s stderr=%s)", exitCode, stdout.String(), stderr.String())
-	}
-	if !strings.Contains(stdout.String(), "Cafe") {
-		t.Fatalf("unexpected stdout: %s", stdout.String())
+func TestRunSearch(t *testing.T) {
+	for _, tc := range []struct {
+		flags, token string
+		size         float64
+	}{
+		{"", "", 10},
+		{"--min-rating=4.2 --limit=5", "token123", 5},
+	} {
+		t.Run(tc.flags, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != placesSearchPath {
+					t.Errorf("unexpected path: %s", r.URL.Path)
+				}
+				var body map[string]any
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Error(err)
+					return
+				}
+				assertNestedFloat(t, body, tc.size, "pageSize")
+				if tc.flags != "" {
+					assertNestedFloat(t, body, 4.2, "minRating")
+				}
+				if tc.token == "" {
+					_, _ = w.Write([]byte(`{"places":[{"id":"abc","displayName":{"text":"Cafe"}}]}`))
+				} else {
+					_, _ = w.Write([]byte(`{"places":[{"id":"abc","displayName":{"text":"Cafe"}}],"nextPageToken":"token123"}`))
+				}
+			}))
+			defer server.Close()
+			args := append([]string{"search", "coffee", "--api-key=test-key", "--base-url=" + server.URL}, strings.Fields(tc.flags)...)
+			if out := runOK(t, args...); !strings.Contains(out, "Cafe") {
+				t.Fatalf("unexpected output: %s", out)
+			}
+			out := runOK(t, append(args, "--json")...)
+			var response goplaces.SearchResponse
+			if err := json.Unmarshal([]byte(out), &response); err != nil || len(response.Results) != 1 || response.Results[0].PlaceID != "abc" || response.NextPageToken != tc.token {
+				t.Fatalf("unexpected search JSON: %s", out)
+			}
+		})
 	}
 }
 
 func TestRunSearchWithFilters(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var payload map[string]any
-		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-			t.Fatalf("decode request: %v", err)
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+			return
 		}
-		if payload["includedType"] != "cafe" {
-			t.Fatalf("unexpected includedType: %#v", payload["includedType"])
+		for field, want := range map[string]any{"textQuery": "coffee best", "includedType": "cafe", "languageCode": "en", "regionCode": "US", "openNow": true, "minRating": 4.2} {
+			if body[field] != want {
+				t.Errorf("%s = %v, want %v", field, body[field], want)
+			}
 		}
-		if payload["languageCode"] != "en" {
-			t.Fatalf("unexpected languageCode: %#v", payload["languageCode"])
-		}
-		if payload["regionCode"] != "US" {
-			t.Fatalf("unexpected regionCode: %#v", payload["regionCode"])
-		}
-		_, _ = w.Write([]byte(`{"places": [{"id": "abc"}]}`))
+		assertNestedFloat(t, body, -70, "locationBias", "circle", "center", "longitude")
+		_, _ = w.Write([]byte(`{"places":[{"id":"abc"}]}`))
 	}))
 	defer server.Close()
-
-	var stdout bytes.Buffer
-	var stderr bytes.Buffer
-
-	exitCode := Run([]string{
-		"search",
-		"coffee",
-		"--api-key", "test-key",
-		"--base-url", server.URL,
-		"--json",
-		"--keyword", "best",
-		"--type", "cafe",
-		"--open-now=true",
-		"--min-rating", "4.2",
-		"--price-level", "1",
-		"--lat", "40.0",
-		"--lng=-70.0",
-		"--radius-m", "500",
-		"--language", "en",
-		"--region", "US",
-	}, &stdout, &stderr)
-
-	if exitCode != 0 {
-		t.Fatalf("expected exit code 0, got %d (stdout=%s stderr=%s)", exitCode, stdout.String(), stderr.String())
-	}
-	if stderr.Len() != 0 {
-		t.Fatalf("unexpected stderr: %s", stderr.String())
-	}
-	var response goplaces.SearchResponse
-	if err := json.Unmarshal(stdout.Bytes(), &response); err != nil {
-		t.Fatalf("decode json: %v", err)
-	}
-	if len(response.Results) != 1 || response.Results[0].PlaceID != "abc" {
-		t.Fatalf("unexpected results: %#v", response.Results)
-	}
-}
-
-func TestRunSearchAcceptsSpaceSeparatedNegativeLongitude(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != placesSearchPath {
-			t.Fatalf("unexpected path: %s", r.URL.Path)
-		}
-		var payload map[string]any
-		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-			t.Fatalf("decode request: %v", err)
-		}
-		assertNestedFloat(t, payload, 42.3467, "locationBias", "circle", "center", "latitude")
-		assertNestedFloat(t, payload, -71.0972, "locationBias", "circle", "center", "longitude")
-		assertNestedFloat(t, payload, 1500, "locationBias", "circle", "radius")
-		_, _ = w.Write([]byte(`{"places": [{"id": "abc"}]}`))
-	}))
-	defer server.Close()
-
-	var stdout bytes.Buffer
-	var stderr bytes.Buffer
-
-	exitCode := Run([]string{
-		"search",
-		"coffee",
-		"--lat", "42.3467",
-		"--lng", "-71.0972",
-		"--radius-m", "1500",
-		"--api-key", "test-key",
-		"--base-url", server.URL,
-		"--json",
-	}, &stdout, &stderr)
-
-	if exitCode != 0 {
-		t.Fatalf("expected exit code 0, got %d (stdout=%s stderr=%s)", exitCode, stdout.String(), stderr.String())
-	}
-	if stderr.Len() != 0 {
-		t.Fatalf("unexpected stderr: %s", stderr.String())
+	out := runOK(t, "search", "coffee", "--api-key", "test-key", "--base-url", server.URL, "--json",
+		"--keyword", "best", "--type", "cafe", "--open-now=true", "--min-rating", "4.2", "--price-level", "1",
+		"--lat", "40.0", "--lng=-70.0", "--radius-m", "500", "--language", "en", "--region", "US")
+	if !strings.Contains(out, `"place_id": "abc"`) {
+		t.Fatalf("unexpected search JSON: %s", out)
 	}
 }
 
@@ -194,43 +108,5 @@ func TestRunSearchSanitizesAPIError(t *testing.T) {
 	}
 	if !strings.Contains(output, "goplaces: api error (400): bad ]52;c;clipboard name") {
 		t.Fatalf("missing sanitized error text: %q", output)
-	}
-}
-
-func TestRunSearchJSONWithNextPageToken(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != placesSearchPath {
-			t.Fatalf("unexpected path: %s", r.URL.Path)
-		}
-		_, _ = w.Write([]byte(`{"places": [{"id": "abc"}], "nextPageToken": "token123"}`))
-	}))
-	defer server.Close()
-
-	var stdout bytes.Buffer
-	var stderr bytes.Buffer
-
-	exitCode := Run([]string{
-		"search",
-		"coffee",
-		"--api-key", "test-key",
-		"--base-url", server.URL,
-		"--json",
-	}, &stdout, &stderr)
-
-	if exitCode != 0 {
-		t.Fatalf("expected exit code 0, got %d (stdout=%s stderr=%s)", exitCode, stdout.String(), stderr.String())
-	}
-	var response goplaces.SearchResponse
-	if err := json.Unmarshal(stdout.Bytes(), &response); err != nil {
-		t.Fatalf("decode json: %v", err)
-	}
-	if response.NextPageToken != "token123" {
-		t.Fatalf("expected next_page_token in JSON, got: %#v", response)
-	}
-	if len(response.Results) != 1 || response.Results[0].PlaceID != "abc" {
-		t.Fatalf("unexpected results: %#v", response.Results)
-	}
-	if stderr.Len() != 0 {
-		t.Fatalf("expected empty stderr, got: %s", stderr.String())
 	}
 }

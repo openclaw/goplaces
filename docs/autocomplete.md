@@ -32,7 +32,7 @@ response, err := client.Autocomplete(ctx, goplaces.AutocompleteRequest{
 
 ## Notes
 
-- Use a session token for billing consistency across autocomplete + details.
+- Use a fresh token for each autocomplete session. Only `autocomplete` accepts the token. The current `details` command and Go request cannot complete a session with that token. See [Google’s session pricing](https://developers.google.com/maps/documentation/places/web-service/session-pricing) before relying on session billing.
 - Limit is applied client-side after the API response.
 
 `--radius-m` also accepts the shorter `--radius` spelling.

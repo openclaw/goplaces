@@ -33,3 +33,13 @@ The file overrides `GOOGLE_PLACES_API_KEY`, conflicts with an explicit
 The key is not exported to the environment or included in errors. File input
 fails closed on Windows, where mode bits cannot establish private ACLs;
 use the existing environment or flag option there.
+
+## macOS proxy certificates
+
+On macOS, the Go 1.26 compatibility default uses platform trust even when a proxy sets `SSL_CERT_FILE`. With a CLI built using Go 1.27, you can opt in to Go’s file-based certificate verification for one command when your administrator has supplied a trusted CA bundle.
+
+```sh
+SSL_CERT_FILE=/path/to/trusted-ca.pem GODEBUG=x509sslcertoverrideplatform=1 goplaces search "coffee"
+```
+
+This replaces platform verification for that process. Check both `SSL_CERT_FILE` and `SSL_CERT_DIR` before using it. Only use roots you trust to authenticate the endpoints receiving your requests and API key.

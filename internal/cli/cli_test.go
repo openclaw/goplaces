@@ -43,6 +43,15 @@ func TestNormalizeDirectionsMode(t *testing.T) {
 	}
 }
 
+func runOK(t *testing.T, args ...string) string {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	if code := Run(args, &stdout, &stderr); code != 0 || stderr.Len() != 0 {
+		t.Fatalf("exit=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+	return stdout.String()
+}
+
 func TestRunVersion(t *testing.T) {
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
@@ -140,58 +149,28 @@ func TestHandleError(t *testing.T) {
 
 func assertNestedFloat(t *testing.T, payload map[string]any, want float64, path ...string) {
 	t.Helper()
-
-	var current any = payload
+	var value any = payload
 	for _, key := range path {
-		node, ok := current.(map[string]any)
+		node, ok := value.(map[string]any)
 		if !ok {
-			t.Fatalf("payload path %v reached non-object %#v", path, current)
+			t.Errorf("payload path %v reached non-object %#v", path, value)
+			return
 		}
-		current, ok = node[key]
-		if !ok {
-			t.Fatalf("payload missing path %v at %q", path, key)
-		}
+		value = node[key]
 	}
-
-	got, ok := current.(float64)
-	if !ok {
-		t.Fatalf("payload path %v = %#v, want float64", path, current)
-	}
-	if math.Abs(got-want) > 1e-9 {
-		t.Fatalf("payload path %v = %v, want %v", path, got, want)
+	if got, ok := value.(float64); !ok || math.Abs(got-want) > 1e-9 {
+		t.Errorf("payload path %v = %#v, want %v", path, value, want)
 	}
 }
 
-func TestRunRadiusAliasMatchesRadiusM(t *testing.T) {
-	cases := []struct {
-		name       string
-		path       string
-		args       []string
-		radiusPath []string
-	}{
-		{
-			name:       "search",
-			path:       placesSearchPath,
-			args:       []string{"search", "coffee", "--lat", "1", "--lng", "2"},
-			radiusPath: []string{"locationBias", "circle", "radius"},
-		},
-		{
-			name:       "autocomplete",
-			path:       "/places:autocomplete",
-			args:       []string{"autocomplete", "cof", "--lat", "1", "--lng", "2"},
-			radiusPath: []string{"locationBias", "circle", "radius"},
-		},
-		{
-			name:       "nearby",
-			path:       placesNearbyPath,
-			args:       []string{"nearby", "--lat", "1", "--lng", "2"},
-			radiusPath: []string{"locationRestriction", "circle", "radius"},
-		},
-	}
-
-	for _, tc := range cases {
-		for _, flag := range []string{"--radius-m", "--radius", "--radius=1500"} {
-			t.Run(tc.name+" "+flag, func(t *testing.T) {
+func TestRunLocationFlags(t *testing.T) {
+	for _, tc := range []struct{ command, path, field string }{
+		{"search coffee", placesSearchPath, "locationBias"},
+		{"autocomplete cof", "/places:autocomplete", "locationBias"},
+		{"nearby", placesNearbyPath, "locationRestriction"},
+	} {
+		for _, radius := range []string{"--radius-m 1500", "--radius 1500", "--radius=1500"} {
+			t.Run(tc.command+" "+radius, func(t *testing.T) {
 				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					if r.URL.Path != tc.path {
 						t.Errorf("unexpected path: %s", r.URL.Path)
@@ -201,23 +180,14 @@ func TestRunRadiusAliasMatchesRadiusM(t *testing.T) {
 						t.Errorf("decode request: %v", err)
 						return
 					}
-					assertNestedFloat(t, payload, 1500, tc.radiusPath...)
-					_, _ = w.Write([]byte(`{"places": [{"id": "abc"}]}`))
+					assertNestedFloat(t, payload, 47.6062, tc.field, "circle", "center", "latitude")
+					assertNestedFloat(t, payload, -122.3321, tc.field, "circle", "center", "longitude")
+					assertNestedFloat(t, payload, 1500, tc.field, "circle", "radius")
+					_, _ = w.Write([]byte(`{}`))
 				}))
 				defer server.Close()
-
-				args := append([]string{}, tc.args...)
-				if strings.Contains(flag, "=") {
-					args = append(args, flag)
-				} else {
-					args = append(args, flag, "1500")
-				}
-				args = append(args, "--api-key", "test-key", "--base-url", server.URL, "--json")
-
-				var stdout, stderr bytes.Buffer
-				if exitCode := Run(args, &stdout, &stderr); exitCode != 0 {
-					t.Fatalf("expected exit code 0, got %d (stderr=%s)", exitCode, stderr.String())
-				}
+				args := strings.Fields(tc.command + " --lat 47.6062 --lng -122.3321 " + radius)
+				runOK(t, append(args, "--api-key", "test-key", "--base-url", server.URL, "--json")...)
 			})
 		}
 	}

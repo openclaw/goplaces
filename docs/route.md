@@ -11,8 +11,11 @@ goplaces route "coffee" --from "Seattle, WA" --to "Portland, OR" --max-waypoints
 Options:
 
 - `--mode` travel mode: DRIVE, WALK, BICYCLE, TWO_WHEELER, TRANSIT.
-- `--radius-m` (alias `--radius`) search radius per waypoint.
-- `--limit` results per waypoint.
+- `--radius-m` (alias `--radius`) sets the search radius per waypoint. Use a positive value up to 50,000 meters. The default is 1,000.
+- `--max-waypoints` samples 1–20 points. The default is 5.
+- `--limit` requests 1–20 results per waypoint. The default is 5.
+
+Omit flags to use their defaults. The CLI rejects explicit zero values before calling Routes or Places. Zero values in Go’s `RouteRequest` still select defaults.
 
 ## Library
 
