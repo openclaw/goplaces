@@ -2,11 +2,14 @@
 
 ## Unreleased
 
-- Development: use the tiny AWS Crabbox class and automatic root disk sizing for routine checks.
+## 0.5.2 - 2026-12-21
+
+**Highlights:** Prevent billable Google requests for invalid zero route and photo options and ship Go 1.27.5 security fixes.
 
 - Reject explicit zero route radii, waypoint counts and photo dimensions before making an API request. Omitted flags and Go request defaults are unchanged.
-
+- Security: build release binaries with Go 1.27.5 for standard library fixes and use patched Node 26.15.1 for documentation tests. Thanks @joshavant (#113, #112).
 - Build: refresh golangci-lint, deadcode, govulncheck, ShellCheck, GoReleaser and the documentation and CodeQL actions. Keep Go 1.26.8 as the minimum.
+- Development: use the tiny AWS Crabbox class and automatic root disk sizing for routine checks.
 
 ## 0.5.1 - 2026-12-05
 
