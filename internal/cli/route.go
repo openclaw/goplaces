@@ -7,7 +7,6 @@ import (
 	"github.com/steipete/goplaces"
 )
 
-// RouteCmd searches along a route between two locations.
 type RouteCmd struct {
 	Query        string  `arg:"" name:"query" help:"Search text."`
 	From         string  `help:"Origin location (address or place name)."`
@@ -20,10 +19,15 @@ type RouteCmd struct {
 	Region       string  `help:"CLDR region code (e.g. US, DE)."`
 }
 
-// Run executes the route command.
 func (c *RouteCmd) Run(app *App) error {
 	if err := validateLimit(c.Limit, 20); err != nil {
 		return err
+	}
+	if c.RadiusM == 0 {
+		return goplaces.ValidationError{Field: "radius_m", Message: "must be > 0"}
+	}
+	if c.MaxWaypoints == 0 {
+		return goplaces.ValidationError{Field: "max_waypoints", Message: "must be 1-20"}
 	}
 	request := goplaces.RouteRequest{
 		Query:        c.Query,

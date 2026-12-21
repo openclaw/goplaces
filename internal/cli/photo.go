@@ -7,20 +7,28 @@ import (
 	"github.com/steipete/goplaces"
 )
 
-// PhotoCmd fetches a photo URL.
 type PhotoCmd struct {
 	Name        string `arg:"" name:"photo_name" help:"Photo resource name (places/.../photos/...)."`
-	MaxWidthPx  int    `help:"Max width in pixels (1-4800). Required if --max-height is omitted." name:"max-width"`
-	MaxHeightPx int    `help:"Max height in pixels (1-4800). Required if --max-width is omitted." name:"max-height"`
+	MaxWidthPx  *int   `help:"Max width in pixels (1-4800). Required if --max-height is omitted." name:"max-width" placeholder:"INT"`
+	MaxHeightPx *int   `help:"Max height in pixels (1-4800). Required if --max-width is omitted." name:"max-height" placeholder:"INT"`
 }
 
-// Run executes the photo command.
 func (c *PhotoCmd) Run(app *App) error {
-	response, err := app.client.PhotoMedia(context.Background(), goplaces.PhotoMediaRequest{
-		Name:        c.Name,
-		MaxWidthPx:  c.MaxWidthPx,
-		MaxHeightPx: c.MaxHeightPx,
-	})
+	req := goplaces.PhotoMediaRequest{Name: c.Name}
+	if c.MaxWidthPx != nil {
+		if *c.MaxWidthPx == 0 {
+			return goplaces.ValidationError{Field: "max_width_px", Message: "must be 1-4800"}
+		}
+		req.MaxWidthPx = *c.MaxWidthPx
+	}
+	if c.MaxHeightPx != nil {
+		if *c.MaxHeightPx == 0 {
+			return goplaces.ValidationError{Field: "max_height_px", Message: "must be 1-4800"}
+		}
+		req.MaxHeightPx = *c.MaxHeightPx
+	}
+
+	response, err := app.client.PhotoMedia(context.Background(), req)
 	if err != nil {
 		return err
 	}

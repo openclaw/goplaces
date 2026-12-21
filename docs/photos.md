@@ -31,4 +31,4 @@ photo, err := client.PhotoMedia(ctx, goplaces.PhotoMediaRequest{
 ## Notes
 
 - Photo media always returns a URL (skip redirect) for easy downloading.
-- Provide `max-width` or `max-height`; each provided dimension must be 1-4800.
+- Provide `--max-width`, `--max-height` or both. Each supplied flag must be 1–4800 pixels. Omit an unused dimension instead of passing zero.

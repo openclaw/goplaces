@@ -9,23 +9,30 @@ import (
 	"testing"
 )
 
-func TestRunExplicitZeroLimitRejectsBeforeHTTP(t *testing.T) {
-	for _, command := range [][]string{{"search", "coffee"}, {"autocomplete", "coffee"}, {"resolve", "Seattle"}, {"nearby", "--lat=1", "--lng=2", "--radius=3"}, {"route", "coffee", "--from=A", "--to=B"}} {
-		t.Run(command[0], func(t *testing.T) {
-			requests := 0
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				requests++
-				_, _ = w.Write([]byte(`{"places":[],"suggestions":[]}`))
+func TestRunExplicitZeroRejectsBeforeHTTP(t *testing.T) {
+	for _, tc := range []struct{ command, field string }{
+		{"search coffee --limit=0", "limit"},
+		{"autocomplete coffee --limit=0", "limit"},
+		{"resolve Seattle --limit=0", "limit"},
+		{"nearby --lat=1 --lng=2 --radius=3 --limit=0", "limit"},
+		{"route coffee --from=A --to=B --limit=0", "limit"},
+		{"route coffee --from=A --to=B --max-waypoints 0", "max_waypoints"},
+		{"route coffee --from=A --to=B --radius=0", "radius_m"},
+		{"route coffee --from=A --to=B --radius-m 0", "radius_m"},
+		{"photo places/a/photos/b --max-width=0 --max-height 200", "max_width_px"},
+		{"photo places/a/photos/b --max-width 300 --max-height 0", "max_height_px"},
+	} {
+		t.Run(tc.command, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				t.Errorf("unexpected request to %s", r.URL.Path)
+				w.WriteHeader(http.StatusBadRequest)
 			}))
 			defer server.Close()
-			args := append(append([]string{}, command...), "--limit=0", "--api-key=owned-test-key", "--base-url="+server.URL, "--routes-base-url="+server.URL)
+			args := append(strings.Fields(tc.command), "--api-key=owned-test-key", "--base-url="+server.URL, "--routes-base-url="+server.URL)
 			var stdout, stderr bytes.Buffer
 			code := Run(args, &stdout, &stderr)
-			if code != 2 || requests != 0 {
-				t.Fatalf("exit=%d requests=%d stderr=%q", code, requests, stderr.String())
-			}
-			if !strings.Contains(stderr.String(), "limit") {
-				t.Fatalf("missing limit diagnostic: %q", stderr.String())
+			if code != 2 || stdout.Len() != 0 || !strings.Contains(stderr.String(), tc.field) {
+				t.Fatalf("exit=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
 			}
 		})
 	}
