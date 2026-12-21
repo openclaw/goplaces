@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Wait seven days before Dependabot proposes new Go module and GitHub Actions versions.
+
 ## 0.5.2 - 2026-12-21
 
 **Highlights:** Prevent billable Google requests for invalid zero route and photo options and ship Go 1.27.5 security fixes.
