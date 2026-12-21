@@ -1,6 +1,7 @@
 package places
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,37 +11,26 @@ import (
 	"time"
 )
 
-const (
-	defaultDirectionsBaseURL = defaultRoutesBaseURL
-)
+const defaultDirectionsBaseURL = defaultRoutesBaseURL
 
 const directionsFieldMask = "routes.description,routes.warnings,routes.legs.distanceMeters,routes.legs.duration,routes.legs.localizedValues.distance,routes.legs.localizedValues.duration,routes.legs.steps.distanceMeters,routes.legs.steps.staticDuration,routes.legs.steps.localizedValues.distance,routes.legs.steps.localizedValues.staticDuration,routes.legs.steps.navigationInstruction.instructions,routes.legs.steps.navigationInstruction.maneuver,routes.legs.steps.travelMode"
 
 const (
-	directionsModeWalk       = "walking"
-	directionsModeDrive      = "driving"
-	directionsModeBicycle    = "bicycling"
-	directionsModeTransit    = "transit"
-	directionsModeAliasWalk  = "walk"
-	directionsModeAliasDrive = "drive"
-)
-
-const (
+	directionsModeWalk      = "walking"
+	DirectionsModeDrive     = "driving"
+	directionsModeBicycle   = "bicycling"
+	directionsModeTransit   = "transit"
 	directionsUnitsMetric   = "metric"
 	directionsUnitsImperial = "imperial"
 )
 
-const (
-	routesUnitsMetric   = "METRIC"
-	routesUnitsImperial = "IMPERIAL"
-)
-
-var directionsUnits = map[string]struct{}{
-	directionsUnitsMetric:   {},
-	directionsUnitsImperial: {},
+var directionsTravelModes = map[string]string{
+	directionsModeWalk:    travelModeWalk,
+	DirectionsModeDrive:   travelModeDrive,
+	directionsModeBicycle: travelModeBicycle,
+	directionsModeTransit: travelModeTransit,
 }
 
-// DirectionsRequest describes a directions query between two locations.
 type DirectionsRequest struct {
 	From          string  `json:"from,omitempty"`
 	To            string  `json:"to,omitempty"`
@@ -144,26 +134,15 @@ func applyDirectionsDefaults(req DirectionsRequest) DirectionsRequest {
 	req.To = strings.TrimSpace(req.To)
 	req.FromPlaceID = strings.TrimSpace(req.FromPlaceID)
 	req.ToPlaceID = strings.TrimSpace(req.ToPlaceID)
-	req.Mode = strings.ToLower(strings.TrimSpace(req.Mode))
-	if req.Mode == "" {
-		req.Mode = directionsModeWalk
-	}
-	if normalized := normalizeDirectionsMode(req.Mode); normalized != "" {
-		req.Mode = normalized
-	}
-	if req.Units != "" {
-		req.Units = strings.ToLower(strings.TrimSpace(req.Units))
-	}
-	if req.Units == "" {
-		req.Units = directionsUnitsMetric
-	}
+	req.Mode = NormalizeDirectionsMode(cmp.Or(strings.TrimSpace(req.Mode), directionsModeWalk))
+	req.Units = cmp.Or(strings.ToLower(strings.TrimSpace(req.Units)), directionsUnitsMetric)
 	req.DepartureTime = strings.TrimSpace(req.DepartureTime)
 	req.ArrivalTime = strings.TrimSpace(req.ArrivalTime)
 	return req
 }
 
 func validateDirectionsRequest(req DirectionsRequest) error {
-	if normalizeDirectionsMode(req.Mode) == "" {
+	if _, ok := directionsTravelModes[req.Mode]; !ok {
 		return ValidationError{Field: "mode", Message: "must be walk, drive, bicycle, or transit"}
 	}
 	if err := validateDirectionsLocation(validationFieldFrom, req.FromPlaceID, req.FromLocation, req.From); err != nil {
@@ -172,21 +151,17 @@ func validateDirectionsRequest(req DirectionsRequest) error {
 	if err := validateDirectionsLocation("to", req.ToPlaceID, req.ToLocation, req.To); err != nil {
 		return err
 	}
-	if req.Units != "" {
-		if _, ok := directionsUnits[req.Units]; !ok {
-			return ValidationError{Field: "units", Message: "must be metric or imperial"}
-		}
+	if req.Units != directionsUnitsMetric && req.Units != directionsUnitsImperial {
+		return ValidationError{Field: "units", Message: "must be metric or imperial"}
 	}
-	if (req.AvoidTolls || req.AvoidHighways || req.AvoidFerries) && req.Mode != directionsModeDrive {
+	if (req.AvoidTolls || req.AvoidHighways || req.AvoidFerries) && req.Mode != DirectionsModeDrive {
 		return ValidationError{Field: "route_modifiers", Message: "avoid tolls/highways/ferries require drive mode"}
 	}
 	if req.DepartureTime != "" && req.ArrivalTime != "" {
 		return ValidationError{Field: "time", Message: "use only one of departure_time or arrival_time"}
 	}
-	if req.DepartureTime != "" {
-		if !validDirectionsTimestamp(req.DepartureTime) {
-			return ValidationError{Field: "departure_time", Message: "must be RFC3339, e.g. 2030-05-10T18:57:00-03:00"}
-		}
+	if req.DepartureTime != "" && !validDirectionsTimestamp(req.DepartureTime) {
+		return ValidationError{Field: "departure_time", Message: "must be RFC3339, e.g. 2030-05-10T18:57:00-03:00"}
 	}
 	if req.ArrivalTime != "" {
 		if req.Mode != directionsModeTransit {
@@ -246,42 +221,18 @@ func directionsLocationLabel(placeID string, location *LatLng, text string) stri
 	return text
 }
 
-func normalizeDirectionsMode(mode string) string {
+func NormalizeDirectionsMode(mode string) string {
 	switch strings.ToLower(strings.TrimSpace(mode)) {
-	case directionsModeAliasWalk, directionsModeWalk:
+	case "walk", directionsModeWalk:
 		return directionsModeWalk
-	case directionsModeAliasDrive, directionsModeDrive:
-		return directionsModeDrive
+	case "drive", DirectionsModeDrive:
+		return DirectionsModeDrive
 	case "bike", "bicycle", directionsModeBicycle:
 		return directionsModeBicycle
 	case directionsModeTransit:
 		return directionsModeTransit
 	default:
 		return ""
-	}
-}
-
-func directionsTravelMode(mode string) string {
-	switch normalizeDirectionsMode(mode) {
-	case directionsModeWalk:
-		return travelModeWalk
-	case directionsModeDrive:
-		return travelModeDrive
-	case directionsModeBicycle:
-		return travelModeBicycle
-	case directionsModeTransit:
-		return travelModeTransit
-	default:
-		return travelModeWalk
-	}
-}
-
-func directionsRouteUnits(units string) string {
-	switch strings.ToLower(strings.TrimSpace(units)) {
-	case directionsUnitsImperial:
-		return routesUnitsImperial
-	default:
-		return routesUnitsMetric
 	}
 }
 
@@ -306,8 +257,8 @@ func buildDirectionsBody(req DirectionsRequest) map[string]any {
 	body := map[string]any{
 		"origin":      directionsWaypoint(req.FromPlaceID, req.FromLocation, req.From),
 		"destination": directionsWaypoint(req.ToPlaceID, req.ToLocation, req.To),
-		"travelMode":  directionsTravelMode(req.Mode),
-		"units":       directionsRouteUnits(req.Units),
+		"travelMode":  directionsTravelModes[req.Mode],
+		"units":       strings.ToUpper(req.Units),
 	}
 	setLocale(body, req.Language, req.Region)
 	if req.AvoidTolls || req.AvoidHighways || req.AvoidFerries {
@@ -319,7 +270,7 @@ func buildDirectionsBody(req DirectionsRequest) map[string]any {
 	}
 	if req.DepartureTime != "" {
 		body["departureTime"] = req.DepartureTime
-		if normalizeDirectionsMode(req.Mode) == directionsModeDrive {
+		if req.Mode == DirectionsModeDrive {
 			body["routingPreference"] = "TRAFFIC_AWARE"
 		}
 	}

@@ -176,9 +176,6 @@ func renderDirections(color Color, response goplaces.DirectionsResponse, include
 		} else {
 			for i, step := range response.Steps {
 				line := directionsStepLine(step)
-				if line == "" {
-					continue
-				}
 				fmt.Fprintf(&out, "  %d. %s\n", i+1, line)
 			}
 		}
@@ -245,8 +242,8 @@ func writePlaceDetails(out *bytes.Buffer, color Color, place goplaces.PlaceDetai
 	writeLine(out, color, "Status", place.BusinessStatus)
 	writeLine(out, color, "Phone", place.Phone)
 	writeLine(out, color, "Website", place.Website)
-	writePhotos(out, color, place.Photos)
-	writeReviews(out, color, place.Reviews)
+	writePreview(out, color, "Photos:", place.Photos, photoLine)
+	writePreview(out, color, "Reviews:", place.Reviews, reviewLine)
 	if len(place.Hours) > 0 {
 		out.WriteString(color.Dim("Hours:"))
 		out.WriteString("\n")
@@ -264,60 +261,21 @@ func writeResolvedLocation(out *bytes.Buffer, color Color, place goplaces.Resolv
 	writeTypes(out, color, place.Types)
 }
 
-func writePhotos(out *bytes.Buffer, color Color, photos []goplaces.Photo) {
-	if len(photos) == 0 {
+func writePreview[T any](out *bytes.Buffer, color Color, title string, items []T, format func(T) string) {
+	const limit = 3
+	if len(items) == 0 {
 		return
 	}
-	out.WriteString(color.Dim("Photos:"))
-	out.WriteString("\n")
-
-	const maxPhotos = 3
-	count := len(photos)
-	limit := min(count, maxPhotos)
-
-	for i := 0; i < limit; i++ {
-		photo := photos[i]
-		line := photoLine(photo)
-		if line == "" {
-			continue
+	out.WriteString(color.Dim(title))
+	out.WriteByte('\n')
+	for _, item := range items[:min(len(items), limit)] {
+		if line := format(item); line != "" {
+			fmt.Fprintf(out, "  - %s\n", line)
 		}
-		out.WriteString("  - ")
-		out.WriteString(line)
-		out.WriteString("\n")
 	}
-
-	if count > maxPhotos {
-		out.WriteString(color.Dim(fmt.Sprintf("  ... %d more", count-maxPhotos)))
-		out.WriteString("\n")
-	}
-}
-
-func writeReviews(out *bytes.Buffer, color Color, reviews []goplaces.Review) {
-	if len(reviews) == 0 {
-		return
-	}
-	out.WriteString(color.Dim("Reviews:"))
-	out.WriteString("\n")
-
-	// Keep CLI output compact by default.
-	const maxReviews = 3
-	count := len(reviews)
-	limit := min(count, maxReviews)
-
-	for i := 0; i < limit; i++ {
-		review := reviews[i]
-		line := reviewLine(review)
-		if line == "" {
-			continue
-		}
-		out.WriteString("  - ")
-		out.WriteString(line)
-		out.WriteString("\n")
-	}
-
-	if count > maxReviews {
-		out.WriteString(color.Dim(fmt.Sprintf("  ... %d more", count-maxReviews)))
-		out.WriteString("\n")
+	if more := len(items) - limit; more > 0 {
+		out.WriteString(color.Dim(fmt.Sprintf("  ... %d more", more)))
+		out.WriteByte('\n')
 	}
 }
 

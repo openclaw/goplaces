@@ -14,7 +14,6 @@ import (
 
 const locationCoordinatesRequired = "lat, lng, radius required"
 
-// App wires CLI output and API access.
 type App struct {
 	client *goplaces.Client
 	out    io.Writer
@@ -22,7 +21,6 @@ type App struct {
 	color  Color
 }
 
-// Run executes the CLI with the provided arguments.
 func Run(args []string, stdout, stderr io.Writer) int {
 	if stdout == nil {
 		stdout = os.Stdout
@@ -32,7 +30,6 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	root := Root{}
-	exitCode := 0
 	parser, err := kong.New(
 		&root,
 		kong.Name("goplaces"),
@@ -41,10 +38,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		kong.ConfigureHelp(kong.HelpOptions{Compact: true, Summary: true}),
 		kong.WithHyphenPrefixedParameters(true),
 		kong.Writers(stdout, stderr),
-		kong.Exit(func(code int) {
-			exitCode = code
-			panic(exitSignal{code: code})
-		}),
+		kong.Exit(func(code int) { panic(&exitSignal{code: code}) }),
 		kong.Vars{"version": currentVersion()},
 	)
 	if err != nil {
@@ -52,14 +46,12 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	ctx, exited, err := parseWithExit(parser, args, &exitCode)
-	if exited {
-		return exitCode
+	ctx, exit, err := parseWithExit(parser, args)
+	if exit != nil {
+		return exit.code
 	}
 	if err != nil {
 		if parseErr, ok := err.(*kong.ParseError); ok {
-			// Parse errors must not contaminate the result stream. Successful help
-			// still uses stdout, but error usage belongs with its diagnostic.
 			parser.Stdout = stderr
 			_ = parseErr.Context.PrintUsage(true)
 			writeError(stderr, parseErr.Error())
@@ -71,10 +63,6 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	if err := root.Global.loadAPIKeyFile(ctx); err != nil {
 		writeError(stderr, err.Error())
 		return 2
-	}
-	if root.Global.JSON {
-		// JSON output should never include ANSI escapes.
-		root.Global.NoColor = true
 	}
 
 	client := goplaces.NewClient(goplaces.Options{
@@ -89,39 +77,27 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		client: client,
 		out:    stdout,
 		json:   root.Global.JSON,
-		color:  NewColor(colorEnabled(root.Global.NoColor)),
+		color:  NewColor(colorEnabled(root.Global.NoColor || root.Global.JSON)),
 	}
 
 	ctx.Bind(app)
-	if err := ctx.Run(); err != nil {
-		return handleError(stderr, err)
-	}
-
-	return 0
+	return handleError(stderr, ctx.Run())
 }
 
-type exitSignal struct {
-	code int
-}
+type exitSignal struct{ code int }
 
-func parseWithExit(parser *kong.Kong, args []string, exitCode *int) (ctx *kong.Context, exited bool, err error) {
+func parseWithExit(parser *kong.Kong, args []string) (ctx *kong.Context, exit *exitSignal, err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			if signal, ok := recovered.(exitSignal); ok {
-				// kong uses Exit() hooks; convert to a normal return.
-				if exitCode != nil {
-					*exitCode = signal.code
-				}
-				exited = true
-				ctx = nil
-				err = nil
-				return
+			signal, ok := recovered.(*exitSignal)
+			if !ok {
+				panic(recovered)
 			}
-			panic(recovered)
+			exit = signal
 		}
 	}()
 	ctx, err = parser.Parse(args)
-	return ctx, exited, err
+	return ctx, nil, err
 }
 
 func writeJSON(writer io.Writer, value any) error {

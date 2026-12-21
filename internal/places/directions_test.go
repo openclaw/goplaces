@@ -36,7 +36,7 @@ func TestDirectionsRequestPlaceID(t *testing.T) {
 		if payload["travelMode"] != travelModeWalk {
 			t.Fatalf("unexpected travel mode: %#v", payload["travelMode"])
 		}
-		if payload["units"] != routesUnitsMetric {
+		if payload["units"] != "METRIC" {
 			t.Fatalf("unexpected units: %#v", payload["units"])
 		}
 		origin, ok := payload["origin"].(map[string]any)
@@ -108,7 +108,7 @@ func TestDirectionsRequestPlaceID(t *testing.T) {
 }
 
 func TestDirectionsModeValidation(t *testing.T) {
-	if normalizeDirectionsMode("plane") != "" {
+	if NormalizeDirectionsMode("plane") != "" {
 		t.Fatalf("expected empty normalization")
 	}
 	req := DirectionsRequest{From: "A", To: "B", Mode: "plane"}
@@ -174,16 +174,16 @@ func TestNormalizeDirectionsModeAliases(t *testing.T) {
 	cases := map[string]string{
 		"walk":      directionsModeWalk,
 		"walking":   directionsModeWalk,
-		"drive":     directionsModeDrive,
-		"driving":   directionsModeDrive,
+		"drive":     DirectionsModeDrive,
+		"driving":   DirectionsModeDrive,
 		"bike":      directionsModeBicycle,
 		"bicycle":   directionsModeBicycle,
 		"bicycling": directionsModeBicycle,
 		"transit":   directionsModeTransit,
 	}
 	for input, want := range cases {
-		if got := normalizeDirectionsMode(input); got != want {
-			t.Fatalf("normalizeDirectionsMode(%q) = %q, want %q", input, got, want)
+		if got := NormalizeDirectionsMode(input); got != want {
+			t.Fatalf("NormalizeDirectionsMode(%q) = %q, want %q", input, got, want)
 		}
 	}
 }
@@ -287,7 +287,7 @@ func TestDirectionsRequestLocaleAndImperialUnits(t *testing.T) {
 		if payload["regionCode"] != "US" {
 			t.Fatalf("unexpected region: %#v", payload["regionCode"])
 		}
-		if payload["units"] != routesUnitsImperial {
+		if payload["units"] != "IMPERIAL" {
 			t.Fatalf("unexpected units: %#v", payload["units"])
 		}
 		_, _ = w.Write([]byte(`{

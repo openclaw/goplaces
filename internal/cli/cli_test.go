@@ -14,34 +14,10 @@ import (
 )
 
 const (
-	placesSearchPath         = "/places:searchText"
-	placesNearbyPath         = "/places:searchNearby"
-	routesComputePath        = "/directions/v2:computeRoutes"
-	directionsPath           = routesComputePath
-	directionsModeWalkAPI    = "WALK"
-	directionsModeDriveAPI   = "DRIVE"
-	directionsModeTransitAPI = "TRANSIT"
-	directionsModeWalkingAPI = "walking"
+	placesSearchPath  = "/places:searchText"
+	placesNearbyPath  = "/places:searchNearby"
+	routesComputePath = "/directions/v2:computeRoutes"
 )
-
-func TestNormalizeDirectionsMode(t *testing.T) {
-	cases := map[string]string{
-		"walk":      directionsModeWalkingAPI,
-		"walking":   directionsModeWalkingAPI,
-		"drive":     directionsModeDriving,
-		"driving":   directionsModeDriving,
-		"bike":      "bicycling",
-		"bicycle":   "bicycling",
-		"bicycling": "bicycling",
-		"transit":   "transit",
-		"plane":     "",
-	}
-	for input, want := range cases {
-		if got := normalizeDirectionsMode(input); got != want {
-			t.Fatalf("normalizeDirectionsMode(%q) = %q, want %q", input, got, want)
-		}
-	}
-}
 
 func runOK(t *testing.T, args ...string) string {
 	t.Helper()
@@ -105,13 +81,6 @@ func TestRunHelp(t *testing.T) {
 	}
 	if stdout.Len() == 0 {
 		t.Fatalf("expected help output")
-	}
-}
-
-func TestVersionFlagIsBool(t *testing.T) {
-	var flag VersionFlag
-	if !flag.IsBool() {
-		t.Fatalf("expected IsBool true")
 	}
 }
 
