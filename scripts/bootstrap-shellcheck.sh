@@ -4,7 +4,7 @@ set +vx
 unset BASH_ENV ENV CDPATH
 export LC_ALL=C
 
-readonly SHELLCHECK_VERSION=0.11.0
+readonly SHELLCHECK_VERSION=0.12.0
 readonly RELEASE_ROOT="https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}"
 readonly TEST_MARKER=goplaces-shellcheck-bootstrap-test-v1
 
@@ -49,15 +49,15 @@ destination="$parent/$(/usr/bin/basename "$destination")"
 case "$($uname_bin -m)" in
   arm64)
     archive_name="shellcheck-v${SHELLCHECK_VERSION}.darwin.aarch64.tar.gz"
-    expected_archive_size=11370575
-    expected_archive_sha256=339b930feb1ea764467013cc1f72d09cd6b869ebf1013296ba9055ab2ffbd26f
-    expected_binary_sha256=61c17246d69f012cd458ae82f244c46023dac75d1b69733ca1cc7d28fb270fd7
+    expected_archive_size=9515534
+    expected_archive_sha256=c014f7e5f766d68c9ce6f2cd322f8c2b7e531dc7ad7f008b30ec76b6d606a307
+    expected_binary_sha256=ef0bab89fa35e41211ebbca73777ccfec91031cd117dab0b3749d0bef922d034
     ;;
   x86_64)
     archive_name="shellcheck-v${SHELLCHECK_VERSION}.darwin.x86_64.tar.gz"
-    expected_archive_size=6700263
-    expected_archive_sha256=c2c15e08df0e8fbc374c335b230a7ee958c313fa5714817a59aa59f1aa594f51
-    expected_binary_sha256=2589be755bb115f4421b8271eb7c08df1e03729f00350c1e4cf53b4a0bf9c2df
+    expected_archive_size=1903365
+    expected_archive_sha256=5d7d970bb3b1f4bbc085bb832931732628969873df9e13678cd0204ab540fc65
+    expected_binary_sha256=9db3d4aed426b000700145de91045c77ec277696074f83a7489709c8397d0c4b
     ;;
   *) die "unsupported macOS architecture" ;;
 esac
@@ -127,7 +127,7 @@ binary_digest=$($shasum_bin -a 256 "$binary")
 binary_digest=${binary_digest%% *}
 [[ "$binary_digest" == "$expected_binary_sha256" ]] || die "extracted executable digest mismatch"
 version_output=$(/usr/bin/env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C "$binary" --version)
-[[ "$(/usr/bin/grep -c '^version: 0\.11\.0$' <<<"$version_output")" -eq 1 ]] ||
+[[ "$(/usr/bin/grep -Fxc "version: $SHELLCHECK_VERSION" <<<"$version_output")" -eq 1 ]] ||
   die "extracted executable version mismatch"
 
 installation_verified=true

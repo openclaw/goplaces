@@ -38,14 +38,14 @@ make_archive() {
     printf '#!/bin/bash\nprintf "go%s\\n"\n' "$version" > "$tree/go/bin/go"
     chmod 755 "$tree/go/bin/go"
   else
-    mkdir -p "$tree/shellcheck-v0.11.0"
-    printf '#!/bin/bash\nprintf "version: %s\\n"\n' "$version" > "$tree/shellcheck-v0.11.0/shellcheck"
-    chmod 755 "$tree/shellcheck-v0.11.0/shellcheck"
+    mkdir -p "$tree/shellcheck-v$valid_version"
+    printf '#!/bin/bash\nprintf "version: %s\\n"\n' "$version" > "$tree/$installed_suffix"
+    chmod 755 "$tree/$installed_suffix"
   fi
   if [[ "$kind" == go ]]; then
     (cd "$tree" && /usr/bin/bsdtar -czf "$scratch/$kind-$version.tar.gz" go)
   else
-    (cd "$tree" && /usr/bin/bsdtar -czf "$scratch/$kind-$version.tar.gz" shellcheck-v0.11.0)
+    (cd "$tree" && /usr/bin/bsdtar -czf "$scratch/$kind-$version.tar.gz" "shellcheck-v$valid_version")
   fi
 }
 
@@ -61,7 +61,7 @@ bootstrap() {
       EXPECTED_ARCHIVE_SHA256="$digest" \
       "$repo_root/scripts/bootstrap-go-toolchain.sh" "$destination"
   else
-    binary_digest=$(/usr/bin/shasum -a 256 "${archive%.tar.gz}/shellcheck-v0.11.0/shellcheck")
+    binary_digest=$(/usr/bin/shasum -a 256 "${archive%.tar.gz}/$installed_suffix")
     binary_digest=${binary_digest%% *}
     GOPLACES_SHELLCHECK_BOOTSTRAP_TEST_MODE=goplaces-shellcheck-bootstrap-test-v1 \
       CURL_BIN="$scratch/curl" UNAME_BIN="$scratch/uname" BOOTSTRAP_TEST_ARCHIVE="$archive" \
@@ -80,8 +80,8 @@ for kind in "${kinds[@]}"; do
     valid_version=1.27.5
     installed_suffix=go/bin/go
   else
-    valid_version=0.11.0
-    installed_suffix=shellcheck-v0.11.0/shellcheck
+    valid_version=0.12.0
+    installed_suffix=shellcheck-v$valid_version/shellcheck
   fi
   make_archive "$kind" 0.0.0
   make_archive "$kind" "$valid_version"

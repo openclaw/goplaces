@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Build: refresh golangci-lint, deadcode, govulncheck, ShellCheck, GoReleaser and the documentation and CodeQL actions. Keep Go 1.26.8 as the minimum.
+
 ## 0.5.1 - 2026-12-05
 
 **Highlights:** Fix Go runtime vulnerability GO-2026-6859 in release binaries and update GoReleaser for its generated-package security fix.
