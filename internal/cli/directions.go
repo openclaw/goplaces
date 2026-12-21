@@ -5,20 +5,14 @@ import (
 	"strings"
 
 	"github.com/steipete/goplaces"
+	"github.com/steipete/goplaces/internal/places"
 )
 
 const (
-	directionsModeWalk               = "walk"
-	directionsModeWalking            = "walking"
-	directionsModeDrive              = "drive"
-	directionsModeDriving            = "driving"
-	directionsModeBicycling          = "bicycling"
-	directionsModeTransit            = "transit"
 	directionsValidationFieldCompare = "compare"
 	directionsValidationMessageModes = "must be walk, drive, bicycle, or transit"
 )
 
-// DirectionsCmd fetches directions between two points.
 type DirectionsCmd struct {
 	From          string   `help:"Origin address or place name."`
 	To            string   `help:"Destination address or place name."`
@@ -41,15 +35,14 @@ type DirectionsCmd struct {
 	Region        string   `help:"CLDR region code (e.g. US, DE)."`
 }
 
-// Run executes the directions command.
 func (c *DirectionsCmd) Run(app *App) error {
-	primaryMode := normalizeDirectionsMode(c.Mode)
+	primaryMode := places.NormalizeDirectionsMode(c.Mode)
 	if primaryMode == "" {
-		return goplaces.ValidationError{Field: "mode", Message: "must be walk, drive, bicycle, or transit"}
+		return goplaces.ValidationError{Field: "mode", Message: directionsValidationMessageModes}
 	}
 	compareMode := ""
 	if strings.TrimSpace(c.Compare) != "" {
-		compareMode = normalizeDirectionsMode(c.Compare)
+		compareMode = places.NormalizeDirectionsMode(c.Compare)
 		if compareMode == "" {
 			return goplaces.ValidationError{Field: directionsValidationFieldCompare, Message: directionsValidationMessageModes}
 		}
@@ -62,7 +55,7 @@ func (c *DirectionsCmd) Run(app *App) error {
 	}
 
 	hasAvoidModifiers := c.AvoidTolls || c.AvoidHighways || c.AvoidFerries
-	if hasAvoidModifiers && primaryMode != directionsModeDriving && compareMode != directionsModeDriving {
+	if hasAvoidModifiers && primaryMode != places.DirectionsModeDrive && compareMode != places.DirectionsModeDrive {
 		return goplaces.ValidationError{Field: "avoid", Message: "requires mode or compare to be drive"}
 	}
 
@@ -71,17 +64,11 @@ func (c *DirectionsCmd) Run(app *App) error {
 		To:            c.To,
 		FromPlaceID:   c.FromPlaceID,
 		ToPlaceID:     c.ToPlaceID,
-		Mode:          primaryMode,
 		Units:         c.Units,
 		DepartureTime: c.DepartureTime,
 		ArrivalTime:   c.ArrivalTime,
 		Language:      c.Language,
 		Region:        c.Region,
-	}
-	if primaryMode == directionsModeDriving {
-		request.AvoidTolls = c.AvoidTolls
-		request.AvoidHighways = c.AvoidHighways
-		request.AvoidFerries = c.AvoidFerries
 	}
 	if c.FromLat != nil || c.FromLng != nil {
 		if c.FromLat == nil || c.FromLng == nil {
@@ -96,62 +83,37 @@ func (c *DirectionsCmd) Run(app *App) error {
 		request.ToLocation = &goplaces.LatLng{Lat: *c.ToLat, Lng: *c.ToLng}
 	}
 
-	response, err := app.client.Directions(context.Background(), request)
+	fetch := func(mode string) (goplaces.DirectionsResponse, error) {
+		req := request
+		req.Mode = mode
+		if mode == places.DirectionsModeDrive {
+			req.AvoidTolls = c.AvoidTolls
+			req.AvoidHighways = c.AvoidHighways
+			req.AvoidFerries = c.AvoidFerries
+		}
+		return app.client.Directions(context.Background(), req)
+	}
+	primary, err := fetch(primaryMode)
 	if err != nil {
 		return err
 	}
-
-	var compareResponse *goplaces.DirectionsResponse
-	if compareMode != "" {
-		compareRequest := request
-		compareRequest.Mode = compareMode
-		if compareMode == directionsModeDriving {
-			compareRequest.AvoidTolls = c.AvoidTolls
-			compareRequest.AvoidHighways = c.AvoidHighways
-			compareRequest.AvoidFerries = c.AvoidFerries
-		} else {
-			compareRequest.AvoidTolls = false
-			compareRequest.AvoidHighways = false
-			compareRequest.AvoidFerries = false
+	if compareMode == "" {
+		if app.json {
+			return writeJSON(app.out, primary)
 		}
-		second, err := app.client.Directions(context.Background(), compareRequest)
-		if err != nil {
-			return err
-		}
-		compareResponse = &second
-	}
-
-	if app.json {
-		if compareResponse != nil {
-			return writeJSON(app.out, []goplaces.DirectionsResponse{response, *compareResponse})
-		}
-		return writeJSON(app.out, response)
-	}
-
-	if compareResponse != nil {
-		_, err = app.out.Write([]byte(renderDirections(app.color, response, c.Steps)))
-		if err != nil {
-			return err
-		}
-		_, err = app.out.Write([]byte("\n\n" + renderDirections(app.color, *compareResponse, c.Steps)))
+		_, err = app.out.Write([]byte(renderDirections(app.color, primary, c.Steps)))
 		return err
 	}
-
-	_, err = app.out.Write([]byte(renderDirections(app.color, response, c.Steps)))
-	return err
-}
-
-func normalizeDirectionsMode(mode string) string {
-	switch strings.ToLower(strings.TrimSpace(mode)) {
-	case directionsModeWalk, directionsModeWalking:
-		return directionsModeWalking
-	case directionsModeDrive, directionsModeDriving:
-		return directionsModeDriving
-	case "bike", "bicycle", directionsModeBicycling:
-		return directionsModeBicycling
-	case directionsModeTransit:
-		return directionsModeTransit
-	default:
-		return ""
+	comparison, err := fetch(compareMode)
+	if err != nil {
+		return err
 	}
+	if app.json {
+		return writeJSON(app.out, []goplaces.DirectionsResponse{primary, comparison})
+	}
+	if _, err := app.out.Write([]byte(renderDirections(app.color, primary, c.Steps))); err != nil {
+		return err
+	}
+	_, err = app.out.Write([]byte("\n\n" + renderDirections(app.color, comparison, c.Steps)))
+	return err
 }

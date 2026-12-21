@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"os"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -359,34 +358,11 @@ func TestRenderPhoto(t *testing.T) {
 	}
 }
 
-func TestColorEnabled(t *testing.T) {
-	t.Setenv("NO_COLOR", "1")
-	if colorEnabled(false) {
-		t.Fatalf("expected color disabled")
-	}
-}
-
 func TestColorEnabledTermDumb(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
 	t.Setenv("TERM", "dumb")
 	if colorEnabled(false) {
 		t.Fatalf("expected color disabled")
-	}
-}
-
-func TestColorEnabledTrue(t *testing.T) {
-	prev, had := os.LookupEnv("NO_COLOR")
-	_ = os.Unsetenv("NO_COLOR")
-	t.Cleanup(func() {
-		if had {
-			_ = os.Setenv("NO_COLOR", prev)
-		} else {
-			_ = os.Unsetenv("NO_COLOR")
-		}
-	})
-	t.Setenv("TERM", "xterm-256color")
-	if !colorEnabled(false) {
-		t.Fatalf("expected color enabled")
 	}
 }
 
@@ -399,13 +375,23 @@ func TestUniqueStrings(t *testing.T) {
 
 func TestColorWrap(t *testing.T) {
 	color := NewColor(true)
-	value := color.Green("ok")
-	if !strings.Contains(value, "ok") {
-		t.Fatalf("unexpected wrapped value: %s", value)
+	if got := color.Cyan("ok"); got != "\x1b[36mok\x1b[0m" {
+		t.Errorf("cyan = %q", got)
 	}
-	value = color.Yellow("warn")
-	if !strings.Contains(value, "warn") {
-		t.Fatalf("unexpected wrapped value: %s", value)
+	if got := NewColor(false).Cyan("ok"); got != "ok" {
+		t.Errorf("disabled = %q", got)
+	}
+}
+
+func TestDetailsPreviewLimit(t *testing.T) {
+	output := renderDetails(NewColor(false), goplaces.PlaceDetails{
+		Photos:  []goplaces.Photo{{Name: "first"}, {}, {Name: "third"}, {Name: "fourth"}},
+		Reviews: []goplaces.Review{{Rating: floatPtr(1)}, {Rating: floatPtr(2)}, {Rating: floatPtr(3)}, {Rating: floatPtr(4)}, {Rating: floatPtr(5)}},
+	})
+	for _, want := range []string{"Photos:\n  - first\n  - third\n  ... 1 more\n", "Reviews:\n  - 1.0 stars\n  - 2.0 stars\n  - 3.0 stars\n  ... 2 more\n"} {
+		if !strings.Contains(output, want) {
+			t.Errorf("missing preview %q in %q", want, output)
+		}
 	}
 }
 

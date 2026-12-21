@@ -18,10 +18,7 @@ const (
 var Version = devVersion
 
 func currentVersion() string {
-	info, ok := debug.ReadBuildInfo()
-	if !ok {
-		info = nil
-	}
+	info, _ := debug.ReadBuildInfo()
 	return resolveVersion(Version, info)
 }
 
@@ -43,16 +40,12 @@ func resolveVersion(linkedVersion string, info *debug.BuildInfo) string {
 	return strings.TrimPrefix(info.Main.Version, "v")
 }
 
-// VersionFlag prints the version and exits.
 type VersionFlag string
 
-// Decode is a no-op for the boolean version flag.
 func (v VersionFlag) Decode(_ *kong.DecodeContext) error { return nil }
 
-// IsBool marks the version flag as boolean.
 func (v VersionFlag) IsBool() bool { return true }
 
-// BeforeApply prints the version and exits.
 func (v VersionFlag) BeforeApply(app *kong.Kong, vars kong.Vars) error {
 	if _, err := fmt.Fprintln(app.Stdout, vars["version"]); err != nil {
 		writeError(app.Stderr, err.Error())

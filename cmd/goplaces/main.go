@@ -2,7 +2,6 @@
 package main
 
 import (
-	"io"
 	"os"
 
 	"github.com/steipete/goplaces/internal/cli"
@@ -11,9 +10,5 @@ import (
 var exit = os.Exit
 
 func main() {
-	exit(run(os.Args[1:], os.Stdout, os.Stderr))
-}
-
-func run(args []string, stdout, stderr io.Writer) int {
-	return cli.Run(args, stdout, stderr)
+	exit(cli.Run(os.Args[1:], os.Stdout, os.Stderr))
 }
