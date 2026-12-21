@@ -1,10 +1,9 @@
 package places
 
 import (
+	"cmp"
 	"context"
-	"encoding/json"
 	"fmt"
-	"net/http"
 )
 
 const maxNearbyTypes = 50
@@ -13,7 +12,7 @@ const nearbyFieldMask = "places.id,places.displayName,places.formattedAddress,pl
 
 // NearbySearch performs a nearby search around a location restriction.
 func (c *Client) NearbySearch(ctx context.Context, req NearbySearchRequest) (NearbySearchResponse, error) {
-	req = applyNearbyDefaults(req)
+	req.Limit = cmp.Or(req.Limit, defaultNearbyLimit)
 	if err := validateNearbyRequest(req); err != nil {
 		return NearbySearchResponse{}, err
 	}
@@ -30,30 +29,11 @@ func (c *Client) NearbySearch(ctx context.Context, req NearbySearchRequest) (Nea
 		body["excludedTypes"] = req.ExcludedTypes
 	}
 
-	endpoint, err := c.buildURL("/places:searchNearby", nil)
+	response, err := c.postPlaces(ctx, "/places:searchNearby", nearbyFieldMask, "nearby", body)
 	if err != nil {
 		return NearbySearchResponse{}, err
 	}
-	payload, err := c.doRequest(ctx, http.MethodPost, endpoint, body, nearbyFieldMask)
-	if err != nil {
-		return NearbySearchResponse{}, err
-	}
-
-	var response searchResponse
-	if err := json.Unmarshal(payload, &response); err != nil {
-		return NearbySearchResponse{}, fmt.Errorf("goplaces: decode nearby response: %w", err)
-	}
-
-	results := mapPlaceSummaries(response.Places)
-
-	return NearbySearchResponse{Results: results, NextPageToken: response.NextPageToken}, nil
-}
-
-func applyNearbyDefaults(req NearbySearchRequest) NearbySearchRequest {
-	if req.Limit == 0 {
-		req.Limit = defaultNearbyLimit
-	}
-	return req
+	return NearbySearchResponse{Results: mapPlaceSummaries(response.Places), NextPageToken: response.NextPageToken}, nil
 }
 
 func validateNearbyRequest(req NearbySearchRequest) error {

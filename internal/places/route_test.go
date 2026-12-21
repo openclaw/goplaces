@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestComputeRoutePolyline(t *testing.T) {
@@ -256,8 +257,8 @@ func TestComputeRoutePolylineErrors(t *testing.T) {
 
 	client := NewClient(Options{APIKey: "test-key", RoutesBaseURL: server.URL})
 	_, err := client.computeRoutePolyline(context.Background(), RouteRequest{From: "A", To: "B"})
-	if err == nil {
-		t.Fatalf("expected route error")
+	if err == nil || err.Error() != "goplaces: no routes returned" {
+		t.Fatalf("expected no routes, got %v", err)
 	}
 }
 
@@ -287,76 +288,66 @@ func TestComputeRoutePolylineInvalidJSON(t *testing.T) {
 	}
 }
 
-func TestRouteEndToEnd(t *testing.T) {
-	var searchCalls atomic.Int32
+func TestRouteKeepsWaypointOrderWhenDeduplicating(t *testing.T) {
+	var calls atomic.Int32
+	laterStarted := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case routesPath:
-			_, _ = w.Write([]byte("{\"routes\": [{\"polyline\": {\"encodedPolyline\": \"_p~iF~ps|U_ulLnnqC_mqNvxq`@\"}}]}"))
+			_, _ = w.Write([]byte("{\"routes\":[{\"polyline\":{\"encodedPolyline\":\"_p~iF~ps|U_ulLnnqC_mqNvxq`@\"}}]}"))
 		case "/places:searchText":
-			searchCalls.Add(1)
-			_, _ = w.Write([]byte(`{"places":[{"id":"abc","displayName":{"text":"Cafe"}}]}`))
-		default:
-			t.Fatalf("unexpected path: %s", r.URL.Path)
-		}
-	}))
-	defer server.Close()
-
-	client := NewClient(Options{APIKey: "test-key", BaseURL: server.URL, RoutesBaseURL: server.URL})
-	response, err := client.Route(context.Background(), RouteRequest{
-		Query: "coffee",
-		From:  "Seattle",
-		To:    "Portland",
-	})
-	if err != nil {
-		t.Fatalf("route error: %v", err)
-	}
-	if len(response.Waypoints) == 0 {
-		t.Fatalf("expected waypoints")
-	}
-	if searchCalls.Load() == 0 {
-		t.Fatalf("expected search calls")
-	}
-}
-
-func TestRouteDeduplicatesResults(t *testing.T) {
-	var searchCalls atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case routesPath:
-			_, _ = w.Write([]byte("{\"routes\": [{\"polyline\": {\"encodedPolyline\": \"_p~iF~ps|U_ulLnnqC_mqNvxq`@\"}}]}"))
-		case "/places:searchText":
-			call := searchCalls.Add(1)
-			_, _ = fmt.Fprintf(w, `{"places":[{"id":"dup","displayName":{"text":"Duplicate"}},{"id":"unique-%d","displayName":{"text":"Unique"}}]}`, call)
-		default:
-			t.Fatalf("unexpected path: %s", r.URL.Path)
-		}
-	}))
-	defer server.Close()
-
-	client := NewClient(Options{APIKey: "test-key", BaseURL: server.URL, RoutesBaseURL: server.URL})
-	response, err := client.Route(context.Background(), RouteRequest{
-		Query:        "coffee",
-		From:         "Seattle",
-		To:           "Portland",
-		MaxWaypoints: 3,
-	})
-	if err != nil {
-		t.Fatalf("route error: %v", err)
-	}
-	if len(response.Waypoints) != 3 {
-		t.Fatalf("expected 3 waypoints, got %d", len(response.Waypoints))
-	}
-	dupCount := 0
-	for _, waypoint := range response.Waypoints {
-		for _, result := range waypoint.Results {
-			if result.PlaceID == "dup" {
-				dupCount++
+			var body struct {
+				LocationBias struct {
+					Circle struct {
+						Center location `json:"center"`
+					} `json:"circle"`
+				} `json:"locationBias"`
 			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Error(err)
+				return
+			}
+			lat := body.LocationBias.Circle.Center.Latitude
+			calls.Add(1)
+			switch lat {
+			case 38.5:
+				select {
+				case <-laterStarted:
+				case <-r.Context().Done():
+					return
+				}
+			case 43.252:
+				close(laterStarted)
+			}
+			_, _ = fmt.Fprintf(w, `{"places":[{"id":"dup"},{"id":"%.3f"}]}`, lat)
+		default:
+			t.Errorf("unexpected path: %s", r.URL.Path)
 		}
+	}))
+	defer server.Close()
+
+	client := NewClient(Options{APIKey: "test-key", BaseURL: server.URL, RoutesBaseURL: server.URL})
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	response, err := client.Route(ctx, RouteRequest{Query: "coffee", From: "Seattle", To: "Portland", MaxWaypoints: 3})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if dupCount != 1 {
-		t.Fatalf("expected one duplicate result after dedupe, got %d", dupCount)
+	if calls.Load() != 3 || len(response.Waypoints) != 3 {
+		t.Fatalf("calls=%d waypoints=%v", calls.Load(), response.Waypoints)
+	}
+	for i, lat := range []float64{38.5, 40.7, 43.252} {
+		waypoint := response.Waypoints[i]
+		results := waypoint.Results
+		if i == 0 {
+			if len(results) == 0 || results[0].PlaceID != "dup" {
+				t.Fatalf("first waypoint lost shared result: %+v", waypoint)
+			}
+			results = results[1:]
+		}
+		if waypoint.Location.Lat != lat || len(results) != 1 || results[0].PlaceID != fmt.Sprintf("%.3f", lat) {
+			t.Errorf("waypoint %d: %+v", i, waypoint)
+		}
 	}
 }
 
@@ -369,7 +360,7 @@ func TestRouteSearchError(t *testing.T) {
 			w.WriteHeader(http.StatusBadRequest)
 			_, _ = w.Write([]byte("bad"))
 		default:
-			t.Fatalf("unexpected path: %s", r.URL.Path)
+			t.Errorf("unexpected path: %s", r.URL.Path)
 		}
 	}))
 	defer server.Close()
@@ -380,8 +371,9 @@ func TestRouteSearchError(t *testing.T) {
 		From:  "Seattle",
 		To:    "Portland",
 	})
-	if err == nil {
-		t.Fatalf("expected route error")
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected original search error, got %v", err)
 	}
 }
 

@@ -4,6 +4,7 @@
 package places
 
 import (
+	"cmp"
 	"context"
 	"os"
 	"strconv"
@@ -11,33 +12,27 @@ import (
 	"time"
 )
 
-func TestE2ESearchAndDetails(t *testing.T) {
-	apiKey := os.Getenv("GOOGLE_PLACES_API_KEY")
-	if apiKey == "" {
+func e2eClient(t *testing.T, timeout time.Duration) *Client {
+	t.Helper()
+	key := os.Getenv("GOOGLE_PLACES_API_KEY")
+	if key == "" {
 		t.Skip("GOOGLE_PLACES_API_KEY not set")
 	}
-
-	query := os.Getenv("GOOGLE_PLACES_E2E_QUERY")
-	if query == "" {
-		query = "coffee in Seattle"
-	}
-	language := os.Getenv("GOOGLE_PLACES_E2E_LANGUAGE")
-	if language == "" {
-		language = "en"
-	}
-	region := os.Getenv("GOOGLE_PLACES_E2E_REGION")
-	if region == "" {
-		region = "US"
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-
-	client := NewClient(Options{
-		APIKey:  apiKey,
-		BaseURL: os.Getenv("GOOGLE_PLACES_E2E_BASE_URL"),
-		Timeout: 10 * time.Second,
+	return NewClient(Options{
+		APIKey:            key,
+		BaseURL:           os.Getenv("GOOGLE_PLACES_E2E_BASE_URL"),
+		DirectionsBaseURL: os.Getenv("GOOGLE_DIRECTIONS_E2E_BASE_URL"),
+		Timeout:           timeout,
 	})
+}
+
+func TestE2ESearchAndDetails(t *testing.T) {
+	client := e2eClient(t, 10*time.Second)
+	query := cmp.Or(os.Getenv("GOOGLE_PLACES_E2E_QUERY"), "coffee in Seattle")
+	language := cmp.Or(os.Getenv("GOOGLE_PLACES_E2E_LANGUAGE"), "en")
+	region := cmp.Or(os.Getenv("GOOGLE_PLACES_E2E_REGION"), "US")
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
 
 	search, err := client.Search(ctx, SearchRequest{
 		Query:    query,
@@ -72,32 +67,12 @@ func TestE2ESearchAndDetails(t *testing.T) {
 }
 
 func TestE2EAutocomplete(t *testing.T) {
-	apiKey := os.Getenv("GOOGLE_PLACES_API_KEY")
-	if apiKey == "" {
-		t.Skip("GOOGLE_PLACES_API_KEY not set")
-	}
-
-	query := os.Getenv("GOOGLE_PLACES_E2E_QUERY")
-	if query == "" {
-		query = "coffee"
-	}
-	language := os.Getenv("GOOGLE_PLACES_E2E_LANGUAGE")
-	if language == "" {
-		language = "en"
-	}
-	region := os.Getenv("GOOGLE_PLACES_E2E_REGION")
-	if region == "" {
-		region = "US"
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	client := e2eClient(t, 10*time.Second)
+	query := cmp.Or(os.Getenv("GOOGLE_PLACES_E2E_QUERY"), "coffee")
+	language := cmp.Or(os.Getenv("GOOGLE_PLACES_E2E_LANGUAGE"), "en")
+	region := cmp.Or(os.Getenv("GOOGLE_PLACES_E2E_REGION"), "US")
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-
-	client := NewClient(Options{
-		APIKey:  apiKey,
-		BaseURL: os.Getenv("GOOGLE_PLACES_E2E_BASE_URL"),
-		Timeout: 10 * time.Second,
-	})
 
 	response, err := client.Autocomplete(ctx, AutocompleteRequest{
 		Input:        query,
@@ -115,23 +90,12 @@ func TestE2EAutocomplete(t *testing.T) {
 }
 
 func TestE2ENearbySearch(t *testing.T) {
-	apiKey := os.Getenv("GOOGLE_PLACES_API_KEY")
-	if apiKey == "" {
-		t.Skip("GOOGLE_PLACES_API_KEY not set")
-	}
-
+	client := e2eClient(t, 10*time.Second)
 	lat := envFloat("GOOGLE_PLACES_E2E_LAT", 47.6062)
 	lng := envFloat("GOOGLE_PLACES_E2E_LNG", -122.3321)
 	radius := envFloat("GOOGLE_PLACES_E2E_RADIUS_M", 1500)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-
-	client := NewClient(Options{
-		APIKey:  apiKey,
-		BaseURL: os.Getenv("GOOGLE_PLACES_E2E_BASE_URL"),
-		Timeout: 10 * time.Second,
-	})
 
 	response, err := client.NearbySearch(ctx, NearbySearchRequest{
 		LocationRestriction: &LocationBias{Lat: lat, Lng: lng, RadiusM: radius},
@@ -149,28 +113,11 @@ func TestE2ENearbySearch(t *testing.T) {
 }
 
 func TestE2EDirectionsAvoidTolls(t *testing.T) {
-	apiKey := os.Getenv("GOOGLE_PLACES_API_KEY")
-	if apiKey == "" {
-		t.Skip("GOOGLE_PLACES_API_KEY not set")
-	}
-
-	from := os.Getenv("GOOGLE_PLACES_E2E_DIRECTIONS_FROM")
-	if from == "" {
-		from = "Paris, France"
-	}
-	to := os.Getenv("GOOGLE_PLACES_E2E_DIRECTIONS_TO")
-	if to == "" {
-		to = "Brest, France"
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	client := e2eClient(t, 15*time.Second)
+	from := cmp.Or(os.Getenv("GOOGLE_PLACES_E2E_DIRECTIONS_FROM"), "Paris, France")
+	to := cmp.Or(os.Getenv("GOOGLE_PLACES_E2E_DIRECTIONS_TO"), "Brest, France")
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
-
-	client := NewClient(Options{
-		APIKey:            apiKey,
-		DirectionsBaseURL: os.Getenv("GOOGLE_DIRECTIONS_E2E_BASE_URL"),
-		Timeout:           15 * time.Second,
-	})
 
 	response, err := client.Directions(ctx, DirectionsRequest{
 		From:       from,
@@ -189,26 +136,13 @@ func TestE2EDirectionsAvoidTolls(t *testing.T) {
 }
 
 func TestE2EPhotoMedia(t *testing.T) {
-	apiKey := os.Getenv("GOOGLE_PLACES_API_KEY")
-	if apiKey == "" {
-		t.Skip("GOOGLE_PLACES_API_KEY not set")
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	client := e2eClient(t, 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
-
-	client := NewClient(Options{
-		APIKey:  apiKey,
-		BaseURL: os.Getenv("GOOGLE_PLACES_E2E_BASE_URL"),
-		Timeout: 10 * time.Second,
-	})
 
 	placeID := os.Getenv("GOOGLE_PLACES_E2E_PHOTO_PLACE_ID")
 	if placeID == "" {
-		query := os.Getenv("GOOGLE_PLACES_E2E_PHOTO_QUERY")
-		if query == "" {
-			query = "Space Needle Seattle"
-		}
+		query := cmp.Or(os.Getenv("GOOGLE_PLACES_E2E_PHOTO_QUERY"), "Space Needle Seattle")
 		search, err := client.Search(ctx, SearchRequest{Query: query, Limit: 1})
 		if err != nil {
 			t.Fatalf("photo search error: %v", err)

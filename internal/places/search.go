@@ -1,50 +1,31 @@
 package places
 
 import (
+	"cmp"
 	"context"
-	"encoding/json"
 	"fmt"
 	"math"
-	"net/http"
 	"strings"
 )
 
-const searchFieldMask = "places.id,places.displayName,places.formattedAddress,places.location,places.rating,places.userRatingCount,places.priceLevel,places.types,places.currentOpeningHours,places.businessStatus,nextPageToken"
+const searchFieldMask = nearbyFieldMask + ",nextPageToken"
 
-// Search performs a text search with optional filters.
 func (c *Client) Search(ctx context.Context, req SearchRequest) (SearchResponse, error) {
-	req = applySearchDefaults(req)
+	req.Limit = cmp.Or(req.Limit, defaultSearchLimit)
 	if err := validateSearchRequest(req); err != nil {
 		return SearchResponse{}, err
 	}
 
-	body := buildSearchBody(req)
-	endpoint, err := c.buildURL("/places:searchText", nil)
+	response, err := c.postPlaces(ctx, textSearchPath, searchFieldMask, "search", buildSearchBody(req))
 	if err != nil {
 		return SearchResponse{}, err
 	}
-	payload, err := c.doRequest(ctx, http.MethodPost, endpoint, body, searchFieldMask)
-	if err != nil {
-		return SearchResponse{}, err
-	}
-
-	var response searchResponse
-	if err := json.Unmarshal(payload, &response); err != nil {
-		return SearchResponse{}, fmt.Errorf("goplaces: decode search response: %w", err)
-	}
-
-	results := mapPlaceSummaries(response.Places)
-
-	return SearchResponse{
-		Results:       results,
-		NextPageToken: response.NextPageToken,
-	}, nil
+	return SearchResponse{Results: mapPlaceSummaries(response.Places), NextPageToken: response.NextPageToken}, nil
 }
 
 func buildSearchBody(req SearchRequest) map[string]any {
 	textQuery := req.Query
 	if req.Filters != nil && strings.TrimSpace(req.Filters.Keyword) != "" {
-		// Google expects a single text query; append keywords here.
 		textQuery = strings.TrimSpace(textQuery + " " + req.Filters.Keyword)
 	}
 
@@ -59,14 +40,12 @@ func buildSearchBody(req SearchRequest) map[string]any {
 	}
 
 	if req.LocationBias != nil {
-		// Places API expects a circular bias object.
 		body["locationBias"] = circlePayload(req.LocationBias)
 	}
 
 	if req.Filters != nil {
 		filters := req.Filters
 		if len(filters.Types) > 0 {
-			// API accepts a single includedType; use the first value.
 			body["includedType"] = filters.Types[0]
 		}
 		if filters.OpenNow != nil {
@@ -76,26 +55,14 @@ func buildSearchBody(req SearchRequest) map[string]any {
 			body["minRating"] = *filters.MinRating
 		}
 		if len(filters.PriceLevels) > 0 {
-			levels := make([]string, 0, len(filters.PriceLevels))
-			for _, level := range filters.PriceLevels {
-				if mapped, ok := priceLevelToEnum[level]; ok {
-					levels = append(levels, mapped)
-				}
+			levels := make([]string, len(filters.PriceLevels))
+			for i, level := range filters.PriceLevels {
+				levels[i] = priceLevels[level]
 			}
-			if len(levels) > 0 {
-				body["priceLevels"] = levels
-			}
+			body["priceLevels"] = levels
 		}
 	}
-
 	return body
-}
-
-func applySearchDefaults(req SearchRequest) SearchRequest {
-	if req.Limit == 0 {
-		req.Limit = defaultSearchLimit
-	}
-	return req
 }
 
 func validateSearchRequest(req SearchRequest) error {
@@ -113,7 +80,7 @@ func validateSearchRequest(req SearchRequest) error {
 			}
 		}
 		for _, level := range req.Filters.PriceLevels {
-			if level < 0 || level > 4 {
+			if level < 0 || level >= len(priceLevels) {
 				return ValidationError{Field: "filters.price_levels", Message: "must be 0-4"}
 			}
 		}

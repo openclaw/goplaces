@@ -2,9 +2,7 @@ package places
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,39 +11,20 @@ import (
 
 func TestDirectionsRequestPlaceID(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Fatalf("expected POST, got %s", r.Method)
-		}
-		if r.URL.Path != routesPath {
-			t.Fatalf("unexpected path: %s", r.URL.Path)
-		}
-		if r.Header.Get("X-Goog-Api-Key") != "test-key" {
-			t.Fatalf("unexpected api key header: %s", r.Header.Get("X-Goog-Api-Key"))
-		}
-		if r.Header.Get("X-Goog-FieldMask") != directionsFieldMask {
-			t.Fatalf("unexpected field mask: %s", r.Header.Get("X-Goog-FieldMask"))
-		}
-		var payload map[string]any
-		body, err := io.ReadAll(r.Body)
-		if err != nil {
-			t.Fatalf("read body: %v", err)
-		}
-		if err := json.Unmarshal(body, &payload); err != nil {
-			t.Fatalf("decode body: %v", err)
-		}
+		payload := readPlacesPost(t, r, routesPath, directionsFieldMask)
 		if payload["travelMode"] != travelModeWalk {
-			t.Fatalf("unexpected travel mode: %#v", payload["travelMode"])
+			t.Errorf("unexpected travel mode: %#v", payload["travelMode"])
 		}
 		if payload["units"] != "METRIC" {
-			t.Fatalf("unexpected units: %#v", payload["units"])
+			t.Errorf("unexpected units: %#v", payload["units"])
 		}
 		origin, ok := payload["origin"].(map[string]any)
 		if !ok || origin["placeId"] != "from" {
-			t.Fatalf("unexpected origin payload: %#v", payload["origin"])
+			t.Errorf("unexpected origin payload: %#v", payload["origin"])
 		}
 		destination, ok := payload["destination"].(map[string]any)
 		if !ok || destination["placeId"] != "to" {
-			t.Fatalf("unexpected destination payload: %#v", payload["destination"])
+			t.Errorf("unexpected destination payload: %#v", payload["destination"])
 		}
 
 		_, _ = w.Write([]byte(`{
@@ -265,183 +244,53 @@ func TestDirectionsEmptyBodySuccessStatus(t *testing.T) {
 	}
 }
 
-func TestDirectionsRequestLocaleAndImperialUnits(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != routesPath {
-			t.Fatalf("unexpected path: %s", r.URL.Path)
-		}
-		var payload map[string]any
-		body, err := io.ReadAll(r.Body)
-		if err != nil {
-			t.Fatalf("read body: %v", err)
-		}
-		if err := json.Unmarshal(body, &payload); err != nil {
-			t.Fatalf("decode body: %v", err)
-		}
-		if payload["travelMode"] != travelModeDrive {
-			t.Fatalf("unexpected mode: %#v", payload["travelMode"])
-		}
-		if payload["languageCode"] != "en-US" {
-			t.Fatalf("unexpected language: %#v", payload["languageCode"])
-		}
-		if payload["regionCode"] != "US" {
-			t.Fatalf("unexpected region: %#v", payload["regionCode"])
-		}
-		if payload["units"] != "IMPERIAL" {
-			t.Fatalf("unexpected units: %#v", payload["units"])
-		}
-		_, _ = w.Write([]byte(`{
-  "routes":[{
-    "legs":[{
-      "distanceMeters":1609,
-      "duration":"300s",
-      "localizedValues":{"distance":{"text":"1 mi"},"duration":{"text":"5 mins"}},
-      "steps":[]
-    }]
-  }]
-}`))
-	}))
-	defer server.Close()
-
-	client := NewClient(Options{APIKey: "test-key", DirectionsBaseURL: server.URL})
-	_, err := client.Directions(context.Background(), DirectionsRequest{
-		From:     "Seattle",
-		To:       "Portland",
-		Mode:     "drive",
-		Language: "en-US",
-		Region:   "US",
-		Units:    "imperial",
-	})
-	if err != nil {
-		t.Fatalf("Directions error: %v", err)
-	}
-}
-
-func TestDirectionsRequestRouteModifiers(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != routesPath {
-			t.Fatalf("unexpected path: %s", r.URL.Path)
-		}
-		var payload map[string]any
-		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-			t.Fatalf("decode body: %v", err)
-		}
-		modifiers, ok := payload["routeModifiers"].(map[string]any)
-		if !ok {
-			t.Fatalf("missing routeModifiers: %#v", payload)
-		}
-		if modifiers["avoidTolls"] != true || modifiers["avoidHighways"] != true || modifiers["avoidFerries"] != true {
-			t.Fatalf("unexpected routeModifiers: %#v", modifiers)
-		}
-		_, _ = w.Write([]byte(`{
-  "routes":[{
-    "legs":[{
-      "distanceMeters":1609,
-      "duration":"300s",
-      "localizedValues":{"distance":{"text":"1 mi"},"duration":{"text":"5 mins"}},
-      "steps":[]
-    }]
-  }]
-}`))
-	}))
-	defer server.Close()
-
-	client := NewClient(Options{APIKey: "test-key", DirectionsBaseURL: server.URL})
-	_, err := client.Directions(context.Background(), DirectionsRequest{
-		From:          "Seattle",
-		To:            "Portland",
-		Mode:          "drive",
-		AvoidTolls:    true,
-		AvoidHighways: true,
-		AvoidFerries:  true,
-	})
-	if err != nil {
-		t.Fatalf("Directions error: %v", err)
-	}
-}
-
-func TestDirectionsRequestTimes(t *testing.T) {
-	t.Run("departure", func(t *testing.T) {
-		const departure = "2030-05-10T18:57:00-03:00"
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			var payload map[string]any
-			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-				t.Fatalf("decode body: %v", err)
+func TestDirectionsRequestOptions(t *testing.T) {
+	const departure = "2030-05-10T18:57:00-03:00"
+	const arrival = "2030-05-10T19:57:00-03:00"
+	for _, tc := range []struct {
+		name    string
+		request DirectionsRequest
+		want    map[string]string
+	}{
+		{"locale", DirectionsRequest{Mode: "drive", Language: "en-US", Region: "US", Units: "imperial"}, map[string]string{"travelMode": "DRIVE", "languageCode": "en-US", "regionCode": "US", "units": "IMPERIAL"}},
+		{"modifiers", DirectionsRequest{Mode: "drive", AvoidTolls: true, AvoidHighways: true, AvoidFerries: true}, map[string]string{"travelMode": "DRIVE"}},
+		{"departure", DirectionsRequest{Mode: "drive", DepartureTime: departure}, map[string]string{"departureTime": departure, "routingPreference": "TRAFFIC_AWARE"}},
+		{"arrival", DirectionsRequest{Mode: "transit", ArrivalTime: arrival}, map[string]string{"arrivalTime": arrival, "travelMode": "TRANSIT"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body := readPlacesPost(t, r, routesPath, directionsFieldMask)
+				for key, want := range tc.want {
+					if body[key] != want {
+						t.Errorf("%s = %v, want %s", key, body[key], want)
+					}
+				}
+				if _, ok := body["routingPreference"]; ok && tc.request.DepartureTime == "" {
+					t.Errorf("unexpected routing preference: %v", body)
+				}
+				modifiers, ok := body["routeModifiers"].(map[string]any)
+				if tc.request.AvoidTolls {
+					if modifiers["avoidTolls"] != true || modifiers["avoidHighways"] != true || modifiers["avoidFerries"] != true {
+						t.Errorf("unexpected modifiers: %v", body)
+					}
+				} else if ok {
+					t.Errorf("unexpected route modifiers: %v", body)
+				}
+				_, _ = w.Write([]byte(`{"routes":[{"legs":[{"distanceMeters":1609,"duration":"300s"}]}]}`))
+			}))
+			defer server.Close()
+			client := NewClient(Options{APIKey: "test-key", DirectionsBaseURL: server.URL})
+			req := tc.request
+			req.From, req.To = "Seattle", "Portland"
+			response, err := client.Directions(t.Context(), req)
+			if err != nil {
+				t.Fatal(err)
 			}
-			if payload["departureTime"] != departure {
-				t.Fatalf("unexpected departure time: %#v", payload["departureTime"])
+			if response.DepartureTime != req.DepartureTime || response.ArrivalTime != req.ArrivalTime {
+				t.Errorf("unexpected response times: %+v", response)
 			}
-			if payload["routingPreference"] != "TRAFFIC_AWARE" {
-				t.Fatalf("unexpected routing preference: %#v", payload["routingPreference"])
-			}
-			_, _ = w.Write([]byte(`{
-  "routes":[{
-    "legs":[{
-      "distanceMeters":1609,
-      "duration":"300s",
-      "localizedValues":{"distance":{"text":"1 mi"},"duration":{"text":"5 mins"}},
-      "steps":[]
-    }]
-  }]
-}`))
-		}))
-		defer server.Close()
-
-		client := NewClient(Options{APIKey: "test-key", DirectionsBaseURL: server.URL})
-		response, err := client.Directions(context.Background(), DirectionsRequest{
-			From:          "Seattle",
-			To:            "Portland",
-			Mode:          "drive",
-			DepartureTime: departure,
 		})
-		if err != nil {
-			t.Fatalf("Directions error: %v", err)
-		}
-		if response.DepartureTime != departure {
-			t.Fatalf("unexpected departure time in response: %#v", response)
-		}
-	})
-
-	t.Run("arrival", func(t *testing.T) {
-		const arrival = "2030-05-10T19:57:00-03:00"
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			var payload map[string]any
-			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-				t.Fatalf("decode body: %v", err)
-			}
-			if payload["arrivalTime"] != arrival {
-				t.Fatalf("unexpected arrival time: %#v", payload["arrivalTime"])
-			}
-			if _, ok := payload["routingPreference"]; ok {
-				t.Fatalf("unexpected routing preference: %#v", payload["routingPreference"])
-			}
-			_, _ = w.Write([]byte(`{
-  "routes":[{
-    "legs":[{
-      "distanceMeters":1609,
-      "duration":"300s",
-      "localizedValues":{"distance":{"text":"1 mi"},"duration":{"text":"5 mins"}},
-      "steps":[]
-    }]
-  }]
-}`))
-		}))
-		defer server.Close()
-
-		client := NewClient(Options{APIKey: "test-key", DirectionsBaseURL: server.URL})
-		response, err := client.Directions(context.Background(), DirectionsRequest{
-			From:        "Seattle",
-			To:          "Portland",
-			Mode:        "transit",
-			ArrivalTime: arrival,
-		})
-		if err != nil {
-			t.Fatalf("Directions error: %v", err)
-		}
-		if response.ArrivalTime != arrival {
-			t.Fatalf("unexpected arrival time in response: %#v", response)
-		}
-	})
+	}
 }
 
 func TestDirectionsLocationBoundsValidation(t *testing.T) {

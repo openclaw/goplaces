@@ -1,25 +1,19 @@
 package places
 
-const (
-	priceLevelFree        = "PRICE_LEVEL_FREE"
-	priceLevelInexpensive = "PRICE_LEVEL_INEXPENSIVE"
-	priceLevelModerate    = "PRICE_LEVEL_MODERATE"
-	priceLevelExpensive   = "PRICE_LEVEL_EXPENSIVE"
-	priceLevelVeryExp     = "PRICE_LEVEL_VERY_EXPENSIVE"
-)
+import "slices"
 
-var priceLevelToEnum = map[int]string{
-	0: priceLevelFree,
-	1: priceLevelInexpensive,
-	2: priceLevelModerate,
-	3: priceLevelExpensive,
-	4: priceLevelVeryExp,
+var priceLevels = []string{
+	"PRICE_LEVEL_FREE",
+	"PRICE_LEVEL_INEXPENSIVE",
+	"PRICE_LEVEL_MODERATE",
+	"PRICE_LEVEL_EXPENSIVE",
+	"PRICE_LEVEL_VERY_EXPENSIVE",
 }
 
-var enumToPriceLevel = map[string]int{
-	priceLevelFree:        0,
-	priceLevelInexpensive: 1,
-	priceLevelModerate:    2,
-	priceLevelExpensive:   3,
-	priceLevelVeryExp:     4,
+func mapPriceLevel(value string) *int {
+	level := slices.Index(priceLevels, value)
+	if level < 0 {
+		return nil
+	}
+	return &level
 }

@@ -67,7 +67,7 @@ A new user-facing workflow is ready when it has:
 
 ## Security and Privacy
 
-- API keys come from explicit flags or environment variables and must never appear in errors, logs, test fixtures, or public proof.
+- The CLI accepts an explicit key, an environment variable or a private POSIX key file. Real keys must never appear in errors, logs, test fixtures or public proof.
 - Error output is sanitized before it reaches users.
 - Endpoint overrides remain available for testing and controlled proxying; they do not weaken secret handling.
 - New dependencies receive a health and security review. Security scanners and vulnerability checks remain release gates.
@@ -78,6 +78,6 @@ A new user-facing workflow is ready when it has:
 - Releases include versioned archives, checksums, and verified downstream installation proof.
 - Official macOS archives use the hardened runtime, a secure timestamp, Developer ID Application signing, and notarization. Homebrew must preserve quarantine and install the verified published bytes.
 - Official release artifacts come from a fresh official-remote checkout pinned to the verified signed tag, never mutable maintainer working-tree bytes.
-- Ordinary source and cross-platform builds remain credential-free. Only the managed local release path may access signing or notarization credentials, and CI must never publish unsigned Darwin artifacts.
+- Ordinary source and cross-platform builds remain credential-free. Only the managed signing job in the [shared release workflow](docs/releasing.md) may access signing or notarization credentials. CI must never publish unsigned Darwin artifacts.
 - User-visible changes belong in `CHANGELOG.md`.
 - Release automation must fail closed when credentials, artifacts, package metadata, or downstream installation proof are missing.
