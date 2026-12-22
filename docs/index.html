@@ -8,7 +8,14 @@
   <meta property="og:title" content="goplaces">
   <meta property="og:description" content="Modern Go client + CLI for Google Places API (New) and Routes.">
   <meta property="og:type" content="website">
+  <meta property="og:url" content="https://goplaces.sh/">
+  <meta property="og:image" content="https://goplaces.sh/assets/social-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="goplaces: places and routes, in Go">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#0b100e">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
@@ -50,22 +57,27 @@
         </div>
       </div>
 
-      <div class="window" aria-label="Terminal preview">
+      <div class="window" aria-label="Example search with invented places">
         <div class="window-bar">
           <span class="dots"><i></i><i></i><i></i></span>
           <span class="title">~/  goplaces</span>
           <span class="right">zsh</span>
         </div>
-<pre><span class="tk-c"># Find well-rated coffee around Central Park, open right now</span>
-<span class="tk-prompt">$ </span><span class="tk-cmd">goplaces search</span> <span class="tk-str">"coffee"</span> <span class="tk-flag">--open-now</span> <span class="tk-flag">--min-rating</span> <span class="tk-num">4</span> \
-    <span class="tk-flag">--lat</span> <span class="tk-num">40.8065</span> <span class="tk-flag">--lng</span> <span class="tk-num">-73.9719</span> <span class="tk-flag">--radius-m</span> <span class="tk-num">3000</span>
+<pre><span class="tk-prompt">$ </span><span class="tk-cmd">goplaces search</span> <span class="tk-str">coffee</span> <span class="tk-flag">--open-now --limit</span> <span class="tk-num">2</span>
+Results (2)
+<span class="tk-cmd">1. The Drip Stop — 12 Main St</span>
+ID: example-1
+Location: <span class="tk-num">40.800000, -73.970000</span>
+Rating: <span class="tk-warn">4.7 (412)</span>
+Types: cafe
+Open now: <span class="tk-ok">yes</span>
 
-Blue Bottle Coffee       <span class="tk-num">4.5</span>  <span class="tk-ok">open</span>
-Birch Coffee             <span class="tk-num">4.4</span>  <span class="tk-ok">open</span>
-Daily Provisions         <span class="tk-num">4.6</span>  <span class="tk-ok">open</span>
-Joe Coffee Company       <span class="tk-num">4.3</span>  <span class="tk-warn">closes 6pm</span>
-
-<span class="tk-prompt">$ </span><span class="tk-cmd">goplaces directions</span> <span class="tk-flag">--from</span> <span class="tk-str">"Pike Place Market"</span> <span class="tk-flag">--to</span> <span class="tk-str">"Space Needle"</span><span class="cursor"></span></pre>
+<span class="tk-cmd">2. Bean Around — 3 Station Rd</span>
+ID: example-2
+Location: <span class="tk-num">40.810000, -73.970000</span>
+Rating: <span class="tk-warn">4.6 (208)</span>
+Types: cafe
+Open now: <span class="tk-ok">yes</span></pre>
       </div>
     </section>
 
