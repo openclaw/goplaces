@@ -36,10 +36,12 @@ use the existing environment or flag option there.
 
 ## macOS proxy certificates
 
-On macOS, the Go 1.26 compatibility default uses platform trust even when a proxy sets `SSL_CERT_FILE`. With a CLI built using Go 1.27, you can opt in to Go’s file-based certificate verification for one command when your administrator has supplied a trusted CA bundle.
+On macOS, the CLI built with Go 1.27 or later honors `SSL_CERT_FILE` and `SSL_CERT_DIR`. For example, to use a trusted PEM bundle supplied by your proxy administrator for one command, run
 
 ```sh
-SSL_CERT_FILE=/path/to/trusted-ca.pem GODEBUG=x509sslcertoverrideplatform=1 goplaces search "coffee"
+SSL_CERT_FILE=/path/to/trusted-ca.pem goplaces search "coffee"
 ```
 
-This replaces platform verification for that process. Check both `SSL_CERT_FILE` and `SSL_CERT_DIR` before using it. Only use roots you trust to authenticate the endpoints receiving your requests and API key.
+Setting either variable switches [Go’s certificate verification](https://go.dev/doc/go1.27#cryptox509) from macOS platform trust to roots on disk. Check both variables, including values inherited from your shell or launcher. Only use roots you trust to authenticate the endpoints receiving your API key. With both variables unset, macOS system trust applies.
+
+Go 1.26 builds retain platform trust. On Go 1.27 builds, `GODEBUG=x509sslcertoverrideplatform=0` restores that behavior. The Go library follows the calling program’s trust settings.
