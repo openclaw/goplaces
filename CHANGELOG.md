@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.5.3 - 2026-12-21
+
+**Highlights:** Fix HTTPS requests behind corporate proxies on macOS by honoring the configured CA bundle.
+
 - Honor `SSL_CERT_FILE` and `SSL_CERT_DIR` in macOS CLI builds using Go 1.27 or later. Thanks @Sir-Get-Stuff-Done (#108).
 - Wait seven days before Dependabot proposes new Go module and GitHub Actions versions.
 
