@@ -64,3 +64,56 @@ func TestRunLimitDefaultAndBounds(t *testing.T) {
 		})
 	}
 }
+
+func TestBlankFlagsFailBeforeHTTP(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected request to %s", r.URL.Path)
+		w.WriteHeader(http.StatusBadRequest)
+	}))
+	defer server.Close()
+	t.Setenv("GOOGLE_PLACES_API_KEY", "fixture")
+	t.Setenv("GOOGLE_PLACES_BASE_URL", server.URL)
+	t.Setenv("GOOGLE_ROUTES_BASE_URL", server.URL)
+	t.Setenv("GOOGLE_DIRECTIONS_BASE_URL", server.URL)
+
+	for _, cmd := range []string{
+		"search coffee --page-token", "search coffee --keyword", "search coffee --type",
+		"search coffee --type cafe --type", "search coffee --price-level",
+		"nearby --lat 1 --lng -2 --radius 500 --exclude-type",
+		"autocomplete coff --session-token", "details abc --region", "resolve Seattle --language",
+		"directions --from A --to B --compare", "directions --from A --to B --departure-time",
+		"route coffee --from A --to B --mode", "search coffee --routes-base-url",
+		"search coffee --api-key", "search coffee --api-key-file",
+	} {
+		t.Run(cmd, func(t *testing.T) {
+			for _, suffix := range [][]string{{""}, {" \t"}, nil, {"--json"}, {"-h"}} {
+				args := strings.Fields(cmd)
+				flag := args[len(args)-1]
+				var out, stderr bytes.Buffer
+				if code := Run(append(args, suffix...), &out, &stderr); code == 0 || out.Len() != 0 || !strings.Contains(stderr.String(), flag) {
+					t.Errorf("suffix %q: exit %d, stdout %q, stderr %q", suffix, code, out.String(), stderr.String())
+				}
+			}
+		})
+	}
+	for _, flag := range []string{"--price-level=", "--price-level=1,", "--type=,cafe", "--type=cafe, ,bar"} {
+		var out, stderr bytes.Buffer
+		if code := Run([]string{"search", "coffee", flag}, &out, &stderr); code == 0 || out.Len() != 0 || !strings.Contains(stderr.String(), "blank") {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q", flag, code, out.String(), stderr.String())
+		}
+	}
+}
+
+func TestBlankEnvironmentDoesNotOverrideExplicitURL(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"places":[{"id":"local"}]}`))
+	}))
+	defer server.Close()
+	t.Setenv("GOOGLE_PLACES_BASE_URL", "")
+	t.Setenv("GOOGLE_ROUTES_BASE_URL", "")
+	t.Setenv("GOOGLE_DIRECTIONS_BASE_URL", "")
+	out := runOK(t, "search", "coffee", "--json", "--api-key=fixture", "--base-url", server.URL)
+	if !strings.Contains(out, "local") {
+		t.Fatal("explicit endpoint was ignored")
+	}
+}
