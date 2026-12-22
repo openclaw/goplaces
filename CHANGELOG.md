@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.5.4 - 2026-12-22
+
+**Highlights:** A blank or missing option value could silently drop a filter, restart paging, or trigger extra requests that Google bills for. goplaces now reports an error before sending any request.
+
 - Reject blank or missing CLI flag values before calling Google, so empty filters, page tokens, and route times cannot silently change the request.
 
 ## 0.5.3 - 2026-12-21
