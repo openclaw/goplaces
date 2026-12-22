@@ -1,6 +1,7 @@
-# goplaces
-
-![goplaces banner](docs/assets/readme-banner.jpg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-banner-dark.png">
+  <img src="docs/assets/readme-banner-light.png" alt="goplaces: places and routes, in Go. Example output of goplaces search coffee.">
+</picture>
 
 [![CI](https://img.shields.io/github/actions/workflow/status/openclaw/goplaces/ci.yml?branch=main&style=flat-square&label=ci)](https://github.com/openclaw/goplaces/actions/workflows/ci.yml)
 [![GitHub release](https://img.shields.io/github/v/release/openclaw/goplaces?style=flat-square)](https://github.com/openclaw/goplaces/releases/latest)
@@ -9,7 +10,9 @@
 [![Homebrew](https://img.shields.io/badge/Homebrew-openclaw%2Ftap-FBB040?style=flat-square&logo=homebrew&logoColor=black)](https://github.com/openclaw/homebrew-tap/blob/main/Formula/goplaces.rb)
 [![Docs](https://img.shields.io/badge/docs-goplaces.sh-3b82f6?style=flat-square)](https://goplaces.sh)
 
-`goplaces` is a Go client and CLI for Google Places API (New) and Routes API. It builds request payloads and field masks for each command.
+**goplaces** searches Google Places and Routes from your terminal or your Go code. Find places, look up details and photos, get directions, or search along a route, as readable text or JSON.
+
+[Install](#install) · [Quick start](#quick-start) · [Commands](#commands) · [Documentation](https://goplaces.sh) · [Changelog](CHANGELOG.md)
 
 ## Install
 

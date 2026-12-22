@@ -197,6 +197,8 @@ h1 {
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
+/* Keeps "routes, in Go." on one line next to the terminal. */
+.hero h1 { font-size: clamp(56px, 6vw, 84px); }
 h2 { font-size: clamp(32px, 4.4vw, 56px); margin-top: 6px; }
 h3 { font-size: 20px; }
 
@@ -736,6 +738,7 @@ code {
   .links { flex: 1 1 100%; width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .links a { padding: 6px 10px; font-size: 13px; }
   h1 { font-size: 52px; }
+  .hero h1 { font-size: clamp(38px, 12vw, 56px); }
   .lede { font-size: 17.5px; }
   .grid, .map { grid-template-columns: 1fr; }
   .actions { display: grid; grid-template-columns: 1fr; }
@@ -743,7 +746,8 @@ code {
   .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
   .stat .num { font-size: 24px; }
   .qi { max-width: 100%; }
-  .qi .text { font-size: 12.5px; }
+  .qi { border-radius: var(--radius-lg); }
+  .qi .text { font-size: 12.5px; white-space: normal; overflow-wrap: anywhere; }
   .tabs { width: 100%; overflow-x: auto; border-radius: var(--radius); }
   .tab { white-space: nowrap; }
   .side { grid-template-columns: 1fr; }

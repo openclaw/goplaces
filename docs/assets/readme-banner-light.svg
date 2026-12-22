@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-label="goplaces: places and routes, in Go">
+<clipPath id="r"><rect width="1280" height="400" rx="20"/></clipPath><g clip-path="url(#r)">
+<rect width="1280" height="400" fill="#f1f7f2"/>
+<path d="M50 0V400M100 0V400M150 0V400M200 0V400M250 0V400M300 0V400M350 0V400M400 0V400M450 0V400M500 0V400M550 0V400M600 0V400M650 0V400M700 0V400M750 0V400M800 0V400M850 0V400M900 0V400M950 0V400M1000 0V400M1050 0V400M1100 0V400M1150 0V400M1200 0V400M1250 0V400M0 50H1280M0 100H1280M0 150H1280M0 200H1280M0 250H1280M0 300H1280M0 350H1280" stroke="#e2ece4" fill="none"/>
+<path d="M70 53L93 76L70 99L47 76Z" fill="none" stroke="#1f7a48" stroke-width="2.5"/><path d="M70 63.12L82.88 76L70 88.88L57.12 76Z" fill="#1f7a48"/>
+<text x="108" y="87" font-family="'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="32" font-weight="700" letter-spacing="-.6" fill="#10211a">goplaces</text>
+<text x="46" y="182" font-family="'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="66" font-weight="700" letter-spacing="-2.2" fill="#10211a">Places &amp;</text>
+<text x="46" y="250" font-family="'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="66" font-weight="700" letter-spacing="-2.2" fill="#10211a">routes, in Go.</text>
+<path d="M66 336H200V310H350V336H480" fill="none" stroke="#55695e" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M66 321L81 336L66 351L51 336Z" fill="#f1f7f2" stroke="#1f7a48" stroke-width="2.5"/><circle cx="66" cy="336" r="4.2" fill="#1f7a48"/>
+<path d="M275 299L286 310L275 321L264 310Z" fill="#f1f7f2" stroke="#55695e" stroke-width="2.5"/><circle cx="275" cy="310" r="3.1" fill="#55695e"/>
+<path d="M480 321L495 336L480 351L465 336Z" fill="#f1f7f2" stroke="#a8690a" stroke-width="2.5"/><circle cx="480" cy="336" r="4.2" fill="#a8690a"/>
+<rect x="590" y="44" width="642" height="312" rx="14" fill="#0f1713" stroke="#0f1713"/>
+<text x="618" y="90" font-family="Menlo, 'SF Mono', 'JetBrains Mono', monospace" font-size="20" xml:space="preserve"><tspan fill="#8df0b0">$ </tspan><tspan fill="#fff" font-weight="700">goplaces</tspan><tspan fill="#eef6ee"> search coffee --open-now --limit 1</tspan></text>
+<text x="618" y="131.6" font-family="Menlo, 'SF Mono', 'JetBrains Mono', monospace" font-size="20" xml:space="preserve"><tspan fill="#8fa397">Results (1)</tspan></text>
+<text x="618" y="163.6" font-family="Menlo, 'SF Mono', 'JetBrains Mono', monospace" font-size="20" xml:space="preserve"><tspan fill="#fff" font-weight="700">1. The Drip Stop — 12 Main St</tspan></text>
+<text x="618" y="195.6" font-family="Menlo, 'SF Mono', 'JetBrains Mono', monospace" font-size="20" xml:space="preserve"><tspan fill="#8fa397">ID: </tspan><tspan fill="#d4e2d9">example-1</tspan></text>
+<text x="618" y="227.6" font-family="Menlo, 'SF Mono', 'JetBrains Mono', monospace" font-size="20" xml:space="preserve"><tspan fill="#8fa397">Location: </tspan><tspan fill="#89c7ff">40.800000, -73.970000</tspan></text>
+<text x="618" y="259.6" font-family="Menlo, 'SF Mono', 'JetBrains Mono', monospace" font-size="20" xml:space="preserve"><tspan fill="#8fa397">Rating: </tspan><tspan fill="#ffca6e">4.7 (412)</tspan></text>
+<text x="618" y="291.6" font-family="Menlo, 'SF Mono', 'JetBrains Mono', monospace" font-size="20" xml:space="preserve"><tspan fill="#8fa397">Types: </tspan><tspan fill="#d4e2d9">cafe</tspan></text>
+<text x="618" y="323.6" font-family="Menlo, 'SF Mono', 'JetBrains Mono', monospace" font-size="20" xml:space="preserve"><tspan fill="#8fa397">Open now: </tspan><tspan fill="#8df0b0">yes</tspan></text>
+</g></svg>
