@@ -24,6 +24,9 @@ func (g *GlobalOptions) loadAPIKeyFile(ctx *kong.Context) error {
 			fileFlag = true
 		}
 	}
+	if keyFlag && !fileFlag && strings.TrimSpace(g.APIKey) == "" {
+		return errors.New("--api-key must not be blank")
+	}
 	if !fileFlag {
 		return nil
 	}
@@ -34,6 +37,9 @@ func (g *GlobalOptions) loadAPIKeyFile(ctx *kong.Context) error {
 		return errors.New("--api-key-file requires POSIX file permissions; use --api-key or GOOGLE_PLACES_API_KEY on Windows")
 	}
 	const readError = "cannot read --api-key-file; select a readable plain-text API key file"
+	if strings.TrimSpace(g.APIKeyFile) == "" {
+		return errors.New(readError)
+	}
 	info, err := os.Stat(g.APIKeyFile)
 	if err != nil || !info.Mode().IsRegular() {
 		return errors.New(readError)

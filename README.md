@@ -54,7 +54,9 @@ The default output is compact text for people; `--json` emits the response shape
 | [`route`](https://goplaces.sh/commands/route.html) | Samples a route and searches for places near its waypoints. |
 | [`directions`](https://goplaces.sh/commands/directions.html) | Returns distance, duration, warnings, and optional steps. |
 
-Run `goplaces <command> --help` for the current flags. Long flags accept both `--flag value` and `--flag=value`. Omit a flag to use its default. Explicit route radii and waypoint counts must be positive, as must each supplied photo dimension.
+Run `goplaces <command> --help` for the current flags. Long flags accept both `--flag value` and `--flag=value`. Omit a flag to use its default. Blank or missing filter values, including empty entries in comma-separated lists, fail before any API call. For example, stop paginating when the next token is empty. Passing `--page-token "$token"` with an empty token is an error.
+
+Explicit route radii and waypoint counts must be positive, as must each supplied photo dimension.
 
 The `route` and `directions` commands also require **Routes API**. Directions default to walking with metric units and support driving comparisons, route modifiers, and departure or transit arrival times.
 

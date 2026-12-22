@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"reflect"
+	"strings"
 
 	"github.com/alecthomas/kong"
 
@@ -37,6 +39,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		kong.UsageOnError(),
 		kong.ConfigureHelp(kong.HelpOptions{Compact: true, Summary: true}),
 		kong.WithHyphenPrefixedParameters(true),
+		kong.TypeMapper(reflect.TypeFor[string](), kong.MapperFunc(decodeOption)),
+		kong.KindMapper(reflect.Slice, kong.MapperFunc(decodeOption)),
 		kong.Writers(stdout, stderr),
 		kong.Exit(func(code int) { panic(&exitSignal{code: code}) }),
 		kong.Vars{"version": currentVersion()},
@@ -84,6 +88,32 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	return handleError(stderr, ctx.Run())
 }
 
+var defaultMappers = kong.NewRegistry().RegisterDefaults()
+
+func decodeOption(ctx *kong.DecodeContext, target reflect.Value) error {
+	mapper := defaultMappers.ForType(target.Type())
+	if ctx.Value.Flag == nil || target == ctx.Value.Target {
+		return mapper.Decode(ctx, target)
+	}
+	token := ctx.Scan.Peek()
+	if token.IsEOL() || token.InferredType() == kong.FlagToken || (token.Type == kong.UntypedToken && token.String() == "-h") {
+		return errors.New("expected a value")
+	}
+	if ctx.Value.Name != "api-key" && ctx.Value.Name != "api-key-file" {
+		value := token.String()
+		if target.Kind() == reflect.Slice {
+			for item := range strings.SplitSeq(value, string(ctx.Value.Tag.Sep)) {
+				if strings.TrimSpace(item) == "" {
+					return errors.New("list items must not be blank")
+				}
+			}
+		} else if strings.TrimSpace(value) == "" {
+			return errors.New("value must not be blank")
+		}
+	}
+	return mapper.Decode(ctx, target)
+}
+
 type exitSignal struct{ code int }
 
 func parseWithExit(parser *kong.Kong, args []string) (ctx *kong.Context, exit *exitSignal, err error) {
@@ -113,8 +143,7 @@ func handleError(writer io.Writer, err error) int {
 	if err == nil {
 		return 0
 	}
-	var validation goplaces.ValidationError
-	if errors.As(err, &validation) {
+	if validation, ok := errors.AsType[goplaces.ValidationError](err); ok {
 		writeError(writer, validation.Error())
 		return 2
 	}

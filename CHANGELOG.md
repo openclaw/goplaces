@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject blank or missing CLI flag values before calling Google, so empty filters, page tokens, and route times cannot silently change the request.
+
 ## 0.5.3 - 2026-12-21
 
 **Highlights:** Fix HTTPS requests behind corporate proxies on macOS by honoring the configured CA bundle.
