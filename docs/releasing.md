@@ -1,6 +1,6 @@
 # Releasing
 
-Releases publish exclusively through [release.yml](../.github/workflows/release.yml), which calls [the Go CLI archetype at a reviewed commit](https://github.com/openclaw/release-workflows/blob/e8219d04aef4d5ce2257d8adb1625da9b6de3339/README.md). The local publisher and its signing, draft, and handoff scripts are retired.
+Releases publish exclusively through [release.yml](../.github/workflows/release.yml), which calls [the Go CLI archetype at a reviewed commit](https://github.com/openclaw/release-workflows/blob/647e723d6e55a329614665b2d0ace005aace7ad1/README.md). The local publisher and its signing, draft, and handoff scripts are retired.
 
 ## Prepare and rehearse
 
