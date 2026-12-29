@@ -2,12 +2,16 @@
 
 Crabbox is maintained in [openclaw/agent-skills](https://github.com/openclaw/agent-skills).
 Maintainers must install the shared skill before running Crabbox proof. The
-catalog installer requires Node.js. Run this command from a retained checkout of
-the catalog.
+current catalog installer requires Node.js. Run this command from a current
+catalog checkout.
 
 ```sh
 node scripts/install-skills.cjs crabbox
 ```
+
+If a retained checkout lacks `scripts/install-skills.cjs`, use a current catalog
+checkout. To keep an older revision pinned, follow the
+[catalog’s pinned-source installation instructions](https://github.com/openclaw/agent-skills/blob/main/docs/RELEASING.md#installing-a-pinned-source).
 
 Use `--mode copy` when symlinks are unavailable. The installer skips existing
 skill destinations. Review an existing entry before replacing it.
