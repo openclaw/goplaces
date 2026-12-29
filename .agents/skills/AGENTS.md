@@ -1,15 +1,16 @@
 # Shared Maintainer Skills
 
 Crabbox is maintained in [openclaw/agent-skills](https://github.com/openclaw/agent-skills).
-Maintainers must install the shared skill before running Crabbox proof. From a
-retained checkout of that catalog:
+Maintainers must install the shared skill before running Crabbox proof. The
+catalog installer requires Node.js. Run this command from a retained checkout of
+the catalog.
 
 ```sh
-python3 scripts/install-skills crabbox
+node scripts/install-skills.cjs crabbox
 ```
 
-On Windows, use `python`; add `--mode copy` when symlinks are unavailable.
-Existing skill destinations are skipped; review them before explicit replacement.
+Use `--mode copy` when symlinks are unavailable. The installer skips existing
+skill destinations. Review an existing entry before replacing it.
 
 Read the complete installed `~/.agents/skills/crabbox/SKILL.md` and its required
 references before use. Honor an alternate installation location configured by
